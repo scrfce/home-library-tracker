@@ -2,33 +2,36 @@
 skinparam defaultFontName "DejaVu Sans"
 skinparam dpi 180
 skinparam shadowing false
-skinparam defaultFontSize 17
 skinparam backgroundColor white
 skinparam roundCorner 8
 skinparam dpi 150
+skinparam defaultFontSize 17
 skinparam componentStyle uml2
 skinparam componentBackgroundColor #EEF4FB
 skinparam componentBorderColor #1F3A5F
 skinparam ArrowColor #1F3A5F
 skinparam nodesep 25
 skinparam ranksep 45
-title Диаграмма компонентов системы «ДомБиблиотека»
+title Диаграмма компонентов (обновлена по результатам реализации, день 5)
 
-component "Веб-интерфейс\n(src/templates, src/static)\nHTML, CSS, JavaScript" as UI
+component "Веб-интерфейс\n(src/templates, src/static)\nHTML, CSS" as UI
+component "Точка входа\n(src/main.py, src/app.py)\ncreate_app, --send-reminders" as Entry
 interface "HTTP / HTTPS" as IHttp
-component "HTTP-маршруты\n(src/routes)" as Routes
-component "Утилиты\n(src/utils)\nвалидация, хэширование паролей" as Utils
+component "HTTP-маршруты (Flask)\nsrc/routes: auth, catalog,\nloans, book_requests" as Routes
+component "Утилиты (src/utils)\nошибки, проверка данных,\nхэширование, почта" as Utils
 
 interface "IAuth" as IAuth
+interface "IInvitation" as IInv
 interface "ICatalog" as ICat
 interface "ILoan" as ILoan
 interface "IRequest" as IReq
 
 component "AuthService" as Auth
+component "InvitationService" as Inv
 component "CatalogService" as Catalog
 component "LoanService" as Loan
 component "RequestService" as Req
-component "ReminderService\n(планировщик)" as Rem
+component "ReminderService\n(запуск: --send-reminders)" as Rem
 
 interface "IRepository" as IRepo
 component "Модели и репозитории\n(src/models, SQLAlchemy)" as Repo
@@ -38,23 +41,28 @@ interface "SMTP" as ISmtp
 cloud "Почтовый сервис\n(внешний)" as Mail
 
 UI -down-> IHttp
+Entry -down-> Routes : create_app()
 Routes -up- IHttp
-Routes .left.> Utils : проверка форм
+Routes .left.> Utils : проверка форм, CSRF
 Routes -down-> IAuth
+Routes -down-> IInv
 Routes -down-> ICat
 Routes -down-> ILoan
 Routes -down-> IReq
 Auth -up- IAuth
+Inv -up- IInv
 Catalog -up- ICat
 Loan -up- ILoan
 Req -up- IReq
+Inv .up.> IAuth : регистрация читателя
 Loan .up.> IReq : закрытие запросов
-Auth .left.> Utils : хэш пароля
-Auth -[hidden]right- Catalog
+Auth -[hidden]right- Inv
+Inv -[hidden]right- Catalog
 Catalog -[hidden]right- Loan
 Loan -[hidden]right- Req
 Req -[hidden]right- Rem
 Auth -down-> IRepo
+Inv -down-> IRepo
 Catalog -down-> IRepo
 Loan -down-> IRepo
 Req -down-> IRepo
@@ -64,4 +72,5 @@ Repo -down-> ISql
 DB -up- ISql
 Rem -right-> ISmtp : письма
 Mail -left- ISmtp
+Entry .down.> Rem : запуск по расписанию
 @enduml

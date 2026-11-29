@@ -4,53 +4,33 @@ skinparam dpi 180
 skinparam shadowing false
 skinparam backgroundColor white
 skinparam roundCorner 8
-skinparam classAttributeIconSize 0
 skinparam nodesep 18
-skinparam ranksep 28
+skinparam ranksep 30
+skinparam classAttributeIconSize 0
 skinparam classBackgroundColor #EEF4FB
 skinparam classBorderColor #1F3A5F
 skinparam ArrowColor #1F3A5F
 skinparam ClassFontSize 17
 skinparam ClassAttributeFontSize 16
 skinparam defaultFontSize 16
-title Диаграмма классов системы «ДомБиблиотека»
+title Диаграмма классов (обновлена по результатам реализации, день 5)
 
-abstract class User {
+class User {
   - id : int
   - name : String
   - email : String
   - passwordHash : String
-  + register() : User
-  + login(email, password) : boolean
-  + logout() : void
-}
-class Owner {
-  + addBook(data) : Book
-  + editBook(id, data) : void
-  + deleteBook(id) : void
-  + issueBook(book, borrower, dueDate) : Loan
-  + returnBook(loan, date) : void
-  + inviteReader() : Invitation
-}
-class Reader {
-  + searchBooks(query) : List<Book>
-  + requestBook(book, comment) : BookRequest
-  + viewMyBooks() : List<Loan>
-}
-class Library {
-  - id : int
-  - name : String
-  - createdAt : DateTime
-  + findBooks(query) : List<Book>
-  + getActiveLoans() : List<Loan>
+  - role : Role
+  - libraryOwnerId : int
+  + isOwner() : boolean
 }
 class Book {
   - id : int
   - title : String
   - author : String
   - genre : String
-  - isbn : String
   - year : int
+  - isbn : String
   - location : String
   - condition : String
   - status : BookStatus
@@ -66,10 +46,10 @@ class Tag {
   - name : String
 }
 class Borrower {
+  - id : int
   - name : String
   - contact : String
-  - readerId : int [0..1]
-  + isReader() : boolean
+  - readerId : int
 }
 class Loan {
   - id : int
@@ -77,7 +57,9 @@ class Loan {
   - dueDate : Date
   - returnDate : Date
   - note : String
+  + isOpen() : boolean
   + isOverdue(today) : boolean
+  + daysOverdue(today) : int
   + close(returnDate) : void
 }
 class BookRequest {
@@ -88,6 +70,7 @@ class BookRequest {
   + close() : void
 }
 class Invitation {
+  - id : int
   - token : String
   - expiresAt : DateTime
   + isValid(now) : boolean
@@ -96,7 +79,10 @@ class Reminder {
   - id : int
   - kind : ReminderKind
   - sentAt : DateTime
-  + send() : boolean
+}
+enum Role {
+  OWNER
+  READER
 }
 enum BookStatus {
   AVAILABLE
@@ -111,22 +97,23 @@ enum ReminderKind {
   OVERDUE
 }
 
-User <|-- Owner
-User <|-- Reader
-Owner -[hidden]right- Reader
-Owner "1" -down- "1" Library : владеет
-Library "1" *-right- "0..*" Invitation : приглашения
-Library "1" o-- "0..*" Reader : читатели
-Reader "1" -down- "0..*" BookRequest : отправляет
-Library "1" *-down- "0..*" Book : содержит
+User "1" -down- "0..*" Book : владеет
+User "0..1" -right- "0..*" User : читатели
+User "1" -right---- "0..*" Invitation : создаёт
+User "1" -down- "0..*" BookRequest : отправляет
 BookRequest "0..*" -down- "1" Book : книга
-Book "0..*" -left-- "0..1" Category : категория
+Book "0..*" -left- "0..1" Category : категория
 Book "0..*" -down- "0..10" Tag : теги
 Book "1" -right- "0..*" Loan : выдачи
 Loan "0..*" -down- "1" Borrower : получатель
-Loan "1" *-right- "0..*" Reminder : напоминания
-Book ..down..> BookStatus
-Tag -[hidden]right- BookStatus
+Loan "1" *-right- "0..2" Reminder : напоминания
+User ..> Role
+Book ..> BookStatus
 BookRequest ..> RequestStatus
-Reminder ..down..> ReminderKind
+Reminder ..> ReminderKind
+note left of User
+  Владелец и Читатель — роли одного класса (role).
+  Библиотека — это набор книг Владельца (Book.owner),
+  Читатель принадлежит библиотеке через libraryOwnerId.
+end note
 @enduml
