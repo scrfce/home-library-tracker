@@ -7,6 +7,7 @@ from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.models.base import Base
+from src.models.label import Category, Tag, book_tags
 
 
 class BookStatus(enum.Enum):
@@ -30,8 +31,12 @@ class Book(Base):
     isbn: Mapped[str | None] = mapped_column(String(20))
     location: Mapped[str | None] = mapped_column(String(200))
     condition: Mapped[str | None] = mapped_column(String(200))
+    category_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id"))
     status: Mapped[BookStatus] = mapped_column(Enum(BookStatus), default=BookStatus.AVAILABLE)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+    category: Mapped[Category | None] = relationship()
+    tags: Mapped[list[Tag]] = relationship(secondary=book_tags, order_by=Tag.name)
 
     # История выдач удаляется вместе с книгой.
     loans: Mapped[list["Loan"]] = relationship(  # noqa: F821

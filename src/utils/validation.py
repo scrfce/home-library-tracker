@@ -104,3 +104,50 @@ def validate_loan_dates(issue_date: object, due_date: object) -> tuple[date, dat
             f"Срок выдачи не может превышать {settings.MAX_LOAN_DAYS} дней.", "due_date"
         )
     return issue_date, due_date
+
+
+def parse_date(value: object, field: str, required: bool = True) -> date | None:
+    """Преобразует строку ``ГГГГ-ММ-ДД`` (например, из HTML-формы) в дату.
+
+    Raises:
+        ValidationError: Значение пустое при обязательном поле или не является датой.
+    """
+    if isinstance(value, date):
+        return value
+    text = require_text(value, field, 10, required=required)
+    if text is None:
+        return None
+    try:
+        return date.fromisoformat(text)
+    except ValueError as error:
+        raise ValidationError(
+            f"Поле «{field}» должно быть датой в формате ГГГГ-ММ-ДД.", field
+        ) from error
+
+
+def validate_tags(tags: object) -> list[str]:
+    """Проверяет список тегов (FR-14): строка через запятую или список, не более MAX_TAGS_PER_BOOK.
+
+    Повторы без учёта регистра удаляются, порядок сохраняется.
+    """
+    if tags is None:
+        return []
+    if isinstance(tags, str):
+        raw = tags.split(",")
+    elif isinstance(tags, (list, tuple)):
+        raw = list(tags)
+    else:
+        raise ValidationError("Теги должны быть списком или строкой через запятую.", "tags")
+
+    result: list[str] = []
+    seen: set[str] = set()
+    for item in raw:
+        name = require_text(item, "тег", settings.MAX_NAME_LENGTH, required=False)
+        if name is not None and name.lower() not in seen:
+            seen.add(name.lower())
+            result.append(name)
+    if len(result) > settings.MAX_TAGS_PER_BOOK:
+        raise ValidationError(
+            f"У книги не может быть больше {settings.MAX_TAGS_PER_BOOK} тегов.", "tags"
+        )
+    return result

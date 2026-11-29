@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}ДомБиблиотека{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('catalog.books') }}">📚 ДомБиблиотека</a>
+    <nav>
+      {% if current_user %}
+        <a href="{{ url_for('catalog.books') }}">Книги</a>
+        {% if current_user.is_owner() %}
+          <a href="{{ url_for('loans.active') }}">На руках</a>
+          <a href="{{ url_for('loans.history') }}">История</a>
+          <a href="{{ url_for('book_requests.requests_list') }}">Запросы</a>
+          <a href="{{ url_for('auth.invitations') }}">Приглашения</a>
+        {% else %}
+          <a href="{{ url_for('book_requests.my_books') }}">Мои книги</a>
+        {% endif %}
+        <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="link" type="submit">Выйти ({{ current_user.name }})</button>
+        </form>
+      {% else %}
+        <a href="{{ url_for('auth.login') }}">Вход</a>
+        <a href="{{ url_for('auth.register') }}">Регистрация</a>
+      {% endif %}
+    </nav>
+  </header>
+  <main class="container">
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <div class="flash {{ category }}">{{ message }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

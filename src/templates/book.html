@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}{{ book.title }} — ДомБиблиотека{% endblock %}
+{% block content %}
+<div class="row between">
+  <h1>{{ book.title }}</h1>
+  {% if book.is_available() %}<span class="badge ok">в наличии</span>{% else %}<span class="badge warn">выдана</span>{% endif %}
+</div>
+<div class="card">
+  <dl>
+    <dt>Автор</dt><dd>{{ book.author }}</dd>
+    <dt>Жанр</dt><dd>{{ book.genre or '—' }}</dd>
+    <dt>Год издания</dt><dd>{{ book.year or '—' }}</dd>
+    <dt>ISBN</dt><dd>{{ book.isbn or '—' }}</dd>
+    <dt>Место хранения</dt><dd>{{ book.location or '—' }}</dd>
+    <dt>Состояние</dt><dd>{{ book.condition or '—' }}</dd>
+    <dt>Категория</dt><dd>{{ book.category.name if book.category else '—' }}</dd>
+    <dt>Теги</dt><dd>{{ book.tags | map(attribute='name') | join(', ') or '—' }}</dd>
+    {% if loan %}<dt>Срок возврата</dt><dd>{{ loan.due_date.strftime('%d.%m.%Y') }}</dd>{% endif %}
+    {% if loan and current_user.is_owner() %}<dt>Получатель</dt><dd>{{ loan.borrower.name }}{% if loan.borrower.contact %} ({{ loan.borrower.contact }}){% endif %}</dd>{% endif %}
+  </dl>
+</div>
+
+{% if current_user.is_owner() %}
+  <div class="row">
+    <a class="button" href="{{ url_for('catalog.edit_book', book_id=book.id) }}">Изменить</a>
+    <form method="post" action="{{ url_for('catalog.delete_book', book_id=book.id) }}" class="inline" onsubmit="return confirm('Удалить книгу вместе с историей выдач?');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="danger" type="submit">Удалить</button>
+    </form>
+  </div>
+
+  {% if book.is_available() %}
+  <h2>Выдать книгу</h2>
+  <form method="post" action="{{ url_for('loans.issue', book_id=book.id) }}" class="card narrow">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if readers %}
+    <label>Читатель библиотеки
+      <select name="reader_id">
+        <option value="">— другой человек —</option>
+        {% for reader in readers %}<option value="{{ reader.id }}">{{ reader.name }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    <label>Получатель <input name="borrower_name" maxlength="100" placeholder="имя получателя"></label>
+    <label>Контакт <input name="borrower_contact" maxlength="200"></label>
+    <label>Срок возврата * <input type="date" name="due_date" required></label>
+    <button type="submit">Выдать</button>
+  </form>
+  {% elif loan %}
+  <h2>Принять возврат</h2>
+  <form method="post" action="{{ url_for('loans.return_loan', loan_id=loan.id) }}" class="card narrow">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Дата возврата (по умолчанию сегодня) <input type="date" name="return_date"></label>
+    <label>Заметка о состоянии <input name="note" maxlength="500"></label>
+    <button type="submit">Принять возврат</button>
+  </form>
+  {% endif %}
+
+  <h2>История выдач книги</h2>
+  {% if history %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Получатель</th><th>Выдана</th><th>Срок</th><th>Возвращена</th></tr></thead>
+    <tbody>
+    {% for item in history %}
+      <tr><td>{{ item.borrower.name }}</td><td>{{ item.issue_date.strftime('%d.%m.%Y') }}</td><td>{{ item.due_date.strftime('%d.%m.%Y') }}</td><td>{{ item.return_date.strftime('%d.%m.%Y') if item.return_date else '—' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">Эта книга ещё не выдавалась.</p>{% endif %}
+{% else %}
+  {% if book.is_available() %}
+  <h2>Запросить книгу</h2>
+  <form method="post" action="{{ url_for('book_requests.create', book_id=book.id) }}" class="card narrow">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Комментарий (необязательно) <input name="comment" maxlength="500"></label>
+    <button type="submit">Отправить запрос Владельцу</button>
+  </form>
+  {% else %}
+  <p class="muted">Книга сейчас выдана{% if loan %}, срок возврата {{ loan.due_date.strftime('%d.%m.%Y') }}{% endif %}.</p>
+  {% endif %}
+{% endif %}
+{% endblock %}

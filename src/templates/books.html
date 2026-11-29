@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Книги — ДомБиблиотека{% endblock %}
+{% block content %}
+<div class="row between">
+  <h1>Каталог книг</h1>
+  {% if current_user.is_owner() %}<a class="button" href="{{ url_for('catalog.new_book') }}">+ Добавить книгу</a>{% endif %}
+</div>
+<form method="get" class="card filters">
+  <label>Название или автор <input name="q" value="{{ filters.get('q', '') }}"></label>
+  <label>Жанр <input name="genre" value="{{ filters.get('genre', '') }}"></label>
+  <label>Категория
+    <select name="category">
+      <option value="">любая</option>
+      {% for item in categories %}<option value="{{ item.name }}" {{ 'selected' if filters.get('category') == item.name }}>{{ item.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Тег
+    <select name="tag">
+      <option value="">любой</option>
+      {% for item in tags %}<option value="{{ item.name }}" {{ 'selected' if filters.get('tag') == item.name }}>{{ item.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Статус
+    <select name="status">
+      <option value="">любой</option>
+      <option value="available" {{ 'selected' if filters.get('status') == 'available' }}>в наличии</option>
+      <option value="on_loan" {{ 'selected' if filters.get('status') == 'on_loan' }}>выдана</option>
+    </select>
+  </label>
+  <button type="submit">Найти</button>
+</form>
+{% if books %}
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Название</th><th>Автор</th><th>Жанр</th><th>Категория</th><th>Статус</th></tr></thead>
+  <tbody>
+  {% for item in books %}
+    <tr>
+      <td><a href="{{ url_for('catalog.book', book_id=item.id) }}">{{ item.title }}</a></td>
+      <td>{{ item.author }}</td>
+      <td>{{ item.genre or '—' }}</td>
+      <td>{{ item.category.name if item.category else '—' }}</td>
+      <td>{% if item.is_available() %}<span class="badge ok">в наличии</span>{% else %}<span class="badge warn">выдана</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+  <p class="muted">Книги не найдены.</p>
+{% endif %}
+{% endblock %}

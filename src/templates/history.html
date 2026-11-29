@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}История — ДомБиблиотека{% endblock %}
+{% block content %}
+<h1>История выдач</h1>
+<form method="get" class="card filters">
+  <label>Получатель <input name="name" value="{{ name }}"></label>
+  <button type="submit">Найти</button>
+</form>
+{% if loans %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Книга</th><th>Получатель</th><th>Выдана</th><th>Срок</th><th>Возвращена</th></tr></thead>
+  <tbody>
+  {% for item in loans %}
+    <tr>
+      <td><a href="{{ url_for('catalog.book', book_id=item.book_id) }}">{{ item.book.title }}</a></td>
+      <td>{{ item.borrower.name }}</td>
+      <td>{{ item.issue_date.strftime('%d.%m.%Y') }}</td>
+      <td>{{ item.due_date.strftime('%d.%m.%Y') }}</td>
+      <td>{% if item.return_date %}{{ item.return_date.strftime('%d.%m.%Y') }}{% if item.days_overdue(today) %} <span class="badge bad">+{{ item.days_overdue(today) }} дн.</span>{% endif %}{% else %}—{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="muted">Записей нет.</p>{% endif %}
+{% endblock %}

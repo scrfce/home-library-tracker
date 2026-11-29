@@ -3,6 +3,7 @@
 import pytest
 
 from config import settings
+from src.app import create_app
 from src.database import create_session_factory
 from src.models import Role
 from src.services.auth_service import AuthService
@@ -63,3 +64,17 @@ def book(catalog, owner):
     return catalog.add_book(
         owner.id, "Мастер и Маргарита", "Михаил Булгаков", genre="Роман", year=1967
     )
+
+
+@pytest.fixture
+def app():
+    """Веб-приложение с базой в памяти."""
+    return create_app(
+        {"TESTING": True}, session_factory=create_session_factory("sqlite:///:memory:")
+    )
+
+
+@pytest.fixture
+def client(app):
+    """Клиент для запросов к приложению (хранит cookie сессии)."""
+    return app.test_client()

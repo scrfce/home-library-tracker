@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Приглашения — ДомБиблиотека{% endblock %}
+{% block content %}
+<h1>Приглашение читателя</h1>
+<p>Создайте персональную ссылку и передайте её Читателю. Ссылка действует 7 суток и даёт доступ только к вашему каталогу.</p>
+<form method="post" class="card narrow">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button type="submit">Создать ссылку-приглашение</button>
+</form>
+{% if link %}
+  <div class="card">
+    <p><strong>Ссылка для Читателя:</strong></p>
+    <p class="link-box">{{ link }}</p>
+    <p class="muted">Действует до {{ expires.strftime('%d.%m.%Y %H:%M') }}</p>
+  </div>
+{% endif %}
+{% endblock %}

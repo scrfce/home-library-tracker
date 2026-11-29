@@ -1,15 +1,21 @@
-"""Модуль «Каталог»: ведение каталога книг и поиск (FR-04–FR-09)."""
+"""Модуль «Каталог»: ведение каталога книг и поиск (FR-04–FR-09, FR-14)."""
 
 from sqlalchemy.orm import Session
 
 from config import settings
-from src.models import Book, BookStatus
-from src.models.repositories import BookRepository, UserRepository
+from src.models import Book, BookStatus, Category, Tag
+from src.models.repositories import BookRepository, LabelRepository, UserRepository
 from src.services.access import get_owned_book
 from src.utils.errors import AccessDeniedError, BusinessRuleError, ValidationError
-from src.utils.validation import require_text, validate_isbn, validate_year
+from src.utils.validation import (
+    require_text,
+    validate_isbn,
+    validate_tags,
+    validate_year,
+)
 
 _EDITABLE_FIELDS = {"title", "author", "genre", "year", "isbn", "location", "condition"}
+_LABEL_FIELDS = {"category", "tags"}
 
 
 class CatalogService:
@@ -19,6 +25,7 @@ class CatalogService:
         self._session = session
         self._books = BookRepository(session)
         self._users = UserRepository(session)
+        self._labels = LabelRepository(session)
 
     def add_book(
         self,
@@ -30,8 +37,10 @@ class CatalogService:
         isbn: str | None = None,
         location: str | None = None,
         condition: str | None = None,
+        category: str | None = None,
+        tags: list[str] | str | None = None,
     ) -> Book:
-        """Добавляет книгу со статусом «в наличии» (FR-04).
+        """Добавляет книгу со статусом «в наличии» (FR-04, FR-14).
 
         Raises:
             AccessDeniedError: Пользователь не найден или не является Владельцем.
@@ -56,30 +65,45 @@ class CatalogService:
             ),
             status=BookStatus.AVAILABLE,
         )
+        self._apply_labels(book, owner_id, category, tags)
         self._books.add(book)
         self._session.commit()
         return book
 
     def update_book(self, owner_id: int, book_id: int, **changes: object) -> Book:
-        """Изменяет сведения о книге (FR-05).
+        """Изменяет сведения о книге (FR-05, FR-14).
 
         Args:
             owner_id: Идентификатор Владельца.
             book_id: Идентификатор книги.
-            **changes: Изменяемые поля: title, author, genre, year, isbn, location, condition.
+            **changes: Изменяемые поля: title, author, genre, year, isbn, location,
+                condition, category, tags.
 
         Raises:
             ValidationError: Указано неизвестное поле или значение некорректно.
             NotFoundError: Книга не найдена.
             AccessDeniedError: Книга принадлежит другому Владельцу.
         """
-        unknown = set(changes) - _EDITABLE_FIELDS
+        unknown = set(changes) - _EDITABLE_FIELDS - _LABEL_FIELDS
         if unknown:
             raise ValidationError(f"Нельзя изменить поля: {', '.join(sorted(unknown))}.")
 
         book = get_owned_book(self._books, owner_id, book_id)
-        for field, value in changes.items():
-            setattr(book, field, self._clean_field(field, value))
+        # Сначала проверяем все значения, и только потом меняем книгу.
+        cleaned = {
+            field: self._clean_field(field, value)
+            for field, value in changes.items()
+            if field in _EDITABLE_FIELDS
+        }
+        if _LABEL_FIELDS & set(changes):
+            self._apply_labels(
+                book,
+                owner_id,
+                changes.get("category", book.category.name if book.category else None),
+                changes.get("tags", [tag.name for tag in book.tags]),
+            )
+        for field, value in cleaned.items():
+            setattr(book, field, value)
         self._session.commit()
         return book
 
@@ -105,18 +129,41 @@ class CatalogService:
         query: str | None = None,
         genre: str | None = None,
         status: BookStatus | None = None,
+        category: str | None = None,
+        tag: str | None = None,
     ) -> list[Book]:
         """Возвращает список книг, при необходимости отфильтрованный (FR-07, FR-08).
 
         Без параметров возвращает весь каталог Владельца.
         """
-        clean_query = require_text(query, "запрос", settings.MAX_TEXT_LENGTH, required=False)
-        clean_genre = require_text(genre, "жанр", settings.MAX_TEXT_LENGTH, required=False)
         if status is not None and not isinstance(status, BookStatus):
             raise ValidationError("Неизвестный статус книги.", "status")
-        return self._books.search(owner_id, clean_query, clean_genre, status)
+        limit = settings.MAX_TEXT_LENGTH
+        return self._books.search(
+            owner_id,
+            require_text(query, "запрос", limit, required=False),
+            require_text(genre, "жанр", limit, required=False),
+            status,
+            require_text(category, "категория", limit, required=False),
+            require_text(tag, "тег", limit, required=False),
+        )
+
+    def list_labels(self, owner_id: int) -> tuple[list[Category], list[Tag]]:
+        """Возвращает категории и теги библиотеки (для форм и фильтров)."""
+        return self._labels.list_categories(owner_id), self._labels.list_tags(owner_id)
 
     # --- внутренние методы ---
+
+    def _apply_labels(self, book: Book, owner_id: int, category: object, tags: object) -> None:
+        """Назначает книге категорию и теги (FR-14), создавая отсутствующие."""
+        category_name = require_text(
+            category, "категория", settings.MAX_NAME_LENGTH, required=False
+        )
+        tag_names = validate_tags(tags)
+        book.category = (
+            self._labels.get_or_create_category(owner_id, category_name) if category_name else None
+        )
+        book.tags = [self._labels.get_or_create_tag(owner_id, name) for name in tag_names]
 
     @staticmethod
     def _clean_field(field: str, value: object) -> object:

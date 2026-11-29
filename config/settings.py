@@ -25,3 +25,23 @@ MAX_NOTE_LENGTH = 500
 
 # Правила выдачи книг (FR-10).
 MAX_LOAN_DAYS = 90
+
+# Приглашения читателей (FR-03).
+INVITATION_DAYS = 7
+
+# Категории и теги (FR-14).
+MAX_TAGS_PER_BOOK = 10
+
+# Веб-приложение (NFR-05: сессия завершается через 30 минут бездействия).
+SECRET_KEY = os.getenv("HOMELIBRARY_SECRET_KEY", "dev-only-secret-change-me")
+SESSION_LIFETIME_MINUTES = 30
+HOST = os.getenv("HOMELIBRARY_HOST", "127.0.0.1")
+PORT = int(os.getenv("HOMELIBRARY_PORT", "5000"))
+
+# Напоминания (FR-15): «console» печатает письма в консоль, «smtp» отправляет через сервер.
+MAIL_BACKEND = os.getenv("HOMELIBRARY_MAIL_BACKEND", "console")
+SMTP_HOST = os.getenv("HOMELIBRARY_SMTP_HOST", "localhost")
+SMTP_PORT = int(os.getenv("HOMELIBRARY_SMTP_PORT", "587"))
+SMTP_USER = os.getenv("HOMELIBRARY_SMTP_USER", "")
+SMTP_PASSWORD = os.getenv("HOMELIBRARY_SMTP_PASSWORD", "")
+MAIL_FROM = os.getenv("HOMELIBRARY_MAIL_FROM", "homelibrary@example.com")

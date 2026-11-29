@@ -17,7 +17,14 @@ class AuthService:
         self._session = session
         self._users = UserRepository(session)
 
-    def register_user(self, name: str, email: str, password: str, role: Role = Role.OWNER) -> User:
+    def register_user(
+        self,
+        name: str,
+        email: str,
+        password: str,
+        role: Role = Role.OWNER,
+        library_owner_id: int | None = None,
+    ) -> User:
         """Создаёт учётную запись (FR-01).
 
         Args:
@@ -25,6 +32,7 @@ class AuthService:
             email: Адрес электронной почты, уникальный в системе.
             password: Пароль не короче MIN_PASSWORD_LENGTH символов.
             role: Роль нового пользователя.
+            library_owner_id: Для Читателя — Владелец библиотеки, пригласивший его.
 
         Returns:
             Созданный пользователь.
@@ -47,6 +55,7 @@ class AuthService:
             email=clean_email,
             password_hash=hash_password(clean_password),
             role=role,
+            library_owner_id=library_owner_id,
         )
         self._users.add(user)
         self._session.commit()
@@ -79,3 +88,7 @@ class AuthService:
         if user is None:
             raise NotFoundError("Пользователь не найден.")
         return user
+
+    def list_readers(self, owner_id: int) -> list[User]:
+        """Возвращает Читателей, приглашённых в библиотеку Владельца."""
+        return self._users.list_readers(owner_id)

@@ -8,6 +8,7 @@ from config import settings
 from src.models import BookStatus, Borrower, Loan
 from src.models.repositories import BookRepository, LoanRepository
 from src.services.access import get_owned_book
+from src.services.request_service import RequestService
 from src.utils.errors import BusinessRuleError, NotFoundError, ValidationError
 from src.utils.validation import require_text, validate_loan_dates
 
@@ -15,10 +16,11 @@ from src.utils.validation import require_text, validate_loan_dates
 class LoanService:
     """Оформление выдачи и возврата, списки «на руках» и история."""
 
-    def __init__(self, session: Session) -> None:
+    def __init__(self, session: Session, requests: RequestService | None = None) -> None:
         self._session = session
         self._books = BookRepository(session)
         self._loans = LoanRepository(session)
+        self._requests = requests or RequestService(session)
 
     def issue_book(
         self,
@@ -67,6 +69,7 @@ class LoanService:
             Loan(book_id=book.id, borrower_id=borrower.id, issue_date=start, due_date=end)
         )
         book.change_status(BookStatus.ON_LOAN)
+        self._requests.close_open_requests(book.id)  # FR-18, одной транзакцией с выдачей
         self._session.commit()
         return loan
 
@@ -115,3 +118,17 @@ class LoanService:
         """Возвращает историю выдач книги (FR-13), новые записи первыми."""
         book = get_owned_book(self._books, owner_id, book_id)
         return self._loans.list_by_book(book.id)
+
+    def get_current_loan(self, owner_id: int, book_id: int) -> Loan | None:
+        """Возвращает текущую выдачу книги или None, если книга в наличии (FR-09)."""
+        book = get_owned_book(self._books, owner_id, book_id)
+        return self._loans.get_open_for_book(book.id)
+
+    def list_reader_loans(self, reader_id: int) -> list[Loan]:
+        """Возвращает книги, выданные Читателю, со сроками возврата (FR-17)."""
+        return self._loans.list_open_for_reader(reader_id)
+
+    def get_history(self, owner_id: int, borrower_name: str | None = None) -> list[Loan]:
+        """Возвращает историю выдач Владельца, при необходимости по получателю (FR-13)."""
+        name = require_text(borrower_name, "получатель", settings.MAX_NAME_LENGTH, required=False)
+        return self._loans.list_history(owner_id, name)

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Регистрация читателя — ДомБиблиотека{% endblock %}
+{% block content %}
+<h1>Приглашение в библиотеку</h1>
+<p>Вас пригласили в домашнюю библиотеку. Создайте учётную запись Читателя.</p>
+<form method="post" class="card narrow">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Имя <input name="name" maxlength="100" required autofocus></label>
+  <label>Электронная почта <input type="email" name="email" required></label>
+  <label>Пароль (не короче 8 символов) <input type="password" name="password" minlength="8" required></label>
+  <button type="submit">Зарегистрироваться</button>
+</form>
+{% endblock %}

@@ -1,102 +1,71 @@
-"""Точка входа: демонстрация работы модулей без веб-интерфейса.
+"""Точка входа приложения «ДомБиблиотека».
 
-Запуск из корня проекта: ``python -m src.main``.
-Сценарий работает с базой в памяти и ничего не сохраняет на диск.
-Веб-интерфейс (маршруты, шаблоны) подключается на следующем этапе.
+Запуск веб-приложения:        python -m src.main
+Проверка сроков и письма:     python -m src.main --send-reminders
+
+Порядок работы: загрузка настроек, подключение к базе данных, создание сервисов
+и веб-приложения, запуск основного сценария и корректное завершение.
 """
 
-from datetime import date, timedelta
+import argparse
+import sys
+from datetime import date
 
+from config import settings
+from src.app import create_app
 from src.database import create_session_factory
-from src.services.auth_service import AuthService
-from src.services.catalog_service import CatalogService
-from src.services.loan_service import LoanService
-from src.utils.errors import AppError
+from src.services.reminder_service import ReminderService
+from src.utils.mail import create_mail_sender
 
 
-def step(title: str) -> None:
-    """Печатает заголовок шага сценария."""
-    print(f"\n=== {title} ===")
+def build_parser() -> argparse.ArgumentParser:
+    """Описывает параметры командной строки."""
+    parser = argparse.ArgumentParser(description="ДомБиблиотека: учёт домашней библиотеки")
+    parser.add_argument("--host", default=settings.HOST, help="адрес сервера")
+    parser.add_argument("--port", type=int, default=settings.PORT, help="порт сервера")
+    parser.add_argument("--debug", action="store_true", help="режим отладки Flask")
+    parser.add_argument(
+        "--send-reminders",
+        action="store_true",
+        help="отправить напоминания о возврате и завершить работу (для планировщика)",
+    )
+    return parser
 
 
-def attempt(description: str, action) -> None:
-    """Выполняет действие и печатает результат или понятное сообщение об ошибке."""
+def run_reminders(session_factory) -> int:
+    """Выполняет ежедневную проверку сроков (FR-15) и печатает итог."""
+    with session_factory() as session:
+        report = ReminderService(session, create_mail_sender()).send_due_reminders(date.today())
+    print(
+        f"Напоминания: отправлено {len(report.sent)}, "
+        f"ошибок {len(report.failed)}, пропущено {report.skipped}."
+    )
+    for failure in report.failed:
+        print(f"  ошибка: {failure}", file=sys.stderr)
+    return 1 if report.failed else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Инициализирует приложение и запускает выбранный сценарий.
+
+    Returns:
+        Код завершения: 0 при успехе, 1 при ошибках отправки напоминаний.
+    """
+    args = build_parser().parse_args(argv)
+    session_factory = create_session_factory()
     try:
-        result = action()
-    except AppError as error:
-        print(f"  [отказ]  {description}: {error}")
-    else:
-        print(f"  [успех]  {description}")
-        return result
-
-
-def main() -> None:
-    session = create_session_factory("sqlite:///:memory:")()
-    auth, catalog, loans = AuthService(session), CatalogService(session), LoanService(session)
-    today = date.today()
-
-    step("Модуль «Аутентификация»")
-    owner = attempt(
-        "регистрация Владельца",
-        lambda: auth.register_user("Мария", "maria@example.com", "secret-pass-1"),
-    )
-    attempt(
-        "повторная регистрация с тем же email",
-        lambda: auth.register_user("Мария", "maria@example.com", "secret-pass-1"),
-    )
-    attempt(
-        "регистрация с коротким паролем",
-        lambda: auth.register_user("Пётр", "petr@example.com", "123"),
-    )
-    attempt("вход с верным паролем", lambda: auth.login("maria@example.com", "secret-pass-1"))
-    attempt("вход с неверным паролем", lambda: auth.login("maria@example.com", "wrong-password"))
-    print(f"  Пароль в базе хранится как: {owner.password_hash[:32]}...")
-
-    step("Модуль «Каталог»")
-    master = attempt(
-        "добавление книги",
-        lambda: catalog.add_book(
-            owner.id, "Мастер и Маргарита", "Михаил Булгаков", genre="Роман", year=1967
-        ),
-    )
-    idiot = attempt(
-        "добавление книги",
-        lambda: catalog.add_book(owner.id, "Идиот", "Фёдор Достоевский", genre="Роман", year=1869),
-    )
-    attempt("добавление книги без автора", lambda: catalog.add_book(owner.id, "Без автора", ""))
-    attempt(
-        "изменение места хранения",
-        lambda: catalog.update_book(owner.id, master.id, location="Шкаф 2, полка 3"),
-    )
-    found = catalog.search_books(owner.id, query="булгаков")
-    print(f"  Поиск «булгаков»: {[book.title for book in found]}")
-
-    step("Модуль «Выдача и возврат»")
-    loan = attempt(
-        "выдача «Мастера и Маргариты» Ивану",
-        lambda: loans.issue_book(owner.id, master.id, "Иван Петров", today + timedelta(days=14)),
-    )
-    attempt(
-        "повторная выдача той же книги",
-        lambda: loans.issue_book(owner.id, master.id, "Анна", today + timedelta(days=7)),
-    )
-    attempt(
-        "срок возврата раньше даты выдачи",
-        lambda: loans.issue_book(owner.id, idiot.id, "Анна", today - timedelta(days=1)),
-    )
-    attempt("удаление выданной книги", lambda: catalog.delete_book(owner.id, master.id))
-    print(f"  Книги «на руках»: {[item.book.title for item in loans.list_active_loans(owner.id)]}")
-    in_a_month = today + timedelta(days=30)
-    overdue = loans.list_overdue_loans(owner.id, today=in_a_month)
-    overdue_info = [(item.book.title, item.days_overdue(in_a_month)) for item in overdue]
-    print(f"  Просрочены через 30 дней (книга, дней): {overdue_info}")
-    attempt("возврат книги", lambda: loans.return_book(owner.id, loan.id, note="Состояние хорошее"))
-    attempt("повторный возврат", lambda: loans.return_book(owner.id, loan.id))
-    print(f"  Статус книги после возврата: {master.status.value}")
-    history = loans.get_book_history(owner.id, master.id)
-    print(f"  История выдач: {[(item.borrower.name, str(item.return_date)) for item in history]}")
-    session.close()
+        if args.send_reminders:
+            return run_reminders(session_factory)
+        app = create_app(session_factory=session_factory)
+        print(f"ДомБиблиотека запущена: http://{args.host}:{args.port} (остановка — Ctrl+C)")
+        app.run(host=args.host, port=args.port, debug=args.debug)
+        return 0
+    except KeyboardInterrupt:
+        print("\nПриложение остановлено пользователем.")
+        return 0
+    finally:
+        session_factory.kw["bind"].dispose()  # корректно закрываем соединения с БД
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

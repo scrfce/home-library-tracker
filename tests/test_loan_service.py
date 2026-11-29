@@ -135,3 +135,26 @@ def test_history_shows_all_loans_newest_first(loans, owner, book):
 def test_history_of_foreign_book_is_denied(loans, other_owner, book):
     with pytest.raises(AccessDeniedError):
         loans.get_book_history(other_owner.id, book.id)
+
+
+def test_get_current_loan_for_book(loans, owner, book):
+    assert loans.get_current_loan(owner.id, book.id) is None
+    loan = issue(loans, owner, book)
+    assert loans.get_current_loan(owner.id, book.id).id == loan.id
+
+
+def test_list_reader_loans_shows_only_that_reader(loans, owner, reader, book, catalog):
+    second = catalog.add_book(owner.id, "Идиот", "Фёдор Достоевский")
+    issue(loans, owner, book, borrower_name="Анна", reader_id=reader.id)
+    issue(loans, owner, second, borrower_name="Иван")
+    assert [item.book.title for item in loans.list_reader_loans(reader.id)] == [
+        "Мастер и Маргарита"
+    ]
+
+
+def test_history_can_be_filtered_by_borrower(loans, owner, book, catalog):
+    second = catalog.add_book(owner.id, "Идиот", "Фёдор Достоевский")
+    issue(loans, owner, book, borrower_name="Иван Петров")
+    issue(loans, owner, second, borrower_name="Анна Смирнова")
+    assert len(loans.get_history(owner.id)) == 2
+    assert [item.borrower.name for item in loans.get_history(owner.id, "иван")] == ["Иван Петров"]

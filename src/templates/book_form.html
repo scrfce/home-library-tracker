@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Изменение книги' if book else 'Новая книга' }} — ДомБиблиотека{% endblock %}
+{% block content %}
+<h1>{{ 'Изменение книги' if book else 'Новая книга' }}</h1>
+<form method="post" class="card narrow">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Название * <input name="title" maxlength="200" required value="{{ book.title if book else '' }}"></label>
+  <label>Автор * <input name="author" maxlength="200" required value="{{ book.author if book else '' }}"></label>
+  <label>Жанр <input name="genre" maxlength="200" value="{{ (book.genre or '') if book else '' }}"></label>
+  <label>Год издания <input name="year" inputmode="numeric" value="{{ (book.year or '') if book else '' }}"></label>
+  <label>ISBN <input name="isbn" maxlength="20" value="{{ (book.isbn or '') if book else '' }}"></label>
+  <label>Место хранения <input name="location" maxlength="200" value="{{ (book.location or '') if book else '' }}"></label>
+  <label>Состояние <input name="condition" maxlength="200" value="{{ (book.condition or '') if book else '' }}"></label>
+  <label>Категория <input name="category" maxlength="100" value="{{ book.category.name if book and book.category else '' }}"></label>
+  <label>Теги через запятую (до 10) <input name="tags" value="{{ book.tags | map(attribute='name') | join(', ') if book else '' }}"></label>
+  <div class="row">
+    <button type="submit">Сохранить</button>
+    <a class="button secondary" href="{{ url_for('catalog.book', book_id=book.id) if book else url_for('catalog.books') }}">Отмена</a>
+  </div>
+</form>
+{% endblock %}
