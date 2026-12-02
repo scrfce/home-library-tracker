@@ -1,0 +1,92 @@
+> scripts/debug_demo.py(16)run()
+-> session = create_session_factory("sqlite:///:memory:")()
+(Pdb) break src/services/auth_service.py:51
+Breakpoint 1 at src/services/auth_service.py:51
+(Pdb) break src/models/repositories.py:88
+Breakpoint 2 at src/models/repositories.py:88
+(Pdb) break src/services/loan_service.py:71
+Breakpoint 3 at src/services/loan_service.py:71
+(Pdb) break src/services/request_service.py:71
+Breakpoint 4 at src/services/request_service.py:71
+(Pdb) break
+Num Type         Disp Enb   Where
+1   breakpoint   keep yes   at src/services/auth_service.py:51
+2   breakpoint   keep yes   at src/models/repositories.py:88
+3   breakpoint   keep yes   at src/services/loan_service.py:71
+4   breakpoint   keep yes   at src/services/request_service.py:71
+(Pdb) continue
+> src/services/auth_service.py(51)register_user()
+-> clean_email = validate_email(email)
+(Pdb) p name, email
+('Мария', 'maria@example.com')
+(Pdb) p len(password)
+13
+(Pdb) next
+> src/services/auth_service.py(52)register_user()
+-> clean_password = validate_password(password)
+(Pdb) next
+> src/services/auth_service.py(54)register_user()
+-> if self._users.get_by_email(clean_email) is not None:
+(Pdb) p clean_email
+'maria@example.com'
+(Pdb) where
+  scripts/debug_demo.py(19)run()
+-> owner = auth.register_user("Мария", "maria@example.com", "secret-pass-1")
+> src/services/auth_service.py(54)register_user()
+-> if self._users.get_by_email(clean_email) is not None:
+(Pdb) continue
+> src/models/repositories.py(88)search()
+-> if query:
+(Pdb) p query
+'булгаков'
+(Pdb) p genre, status
+(None, None)
+(Pdb) next
+> src/models/repositories.py(89)search()
+-> stmt = stmt.where(or_(_contains(Book.title, query), _contains(Book.author, query)))
+(Pdb) p str(stmt)[:90]
+'SELECT books.id, books.owner_id, books.title, books.author, books.genre, books.year, books'
+(Pdb) continue
+> src/services/loan_service.py(71)issue_book()
+-> if not book.is_available():
+(Pdb) p book.title, book.status
+('Мастер и Маргарита', <BookStatus.AVAILABLE: 'available'>)
+(Pdb) p due_date
+datetime.date(2026, 12, 16)
+(Pdb) step
+--Call--
+> src/models/book.py(50)is_available()
+-> def is_available(self) -> bool:
+(Pdb) p self.status
+<BookStatus.AVAILABLE: 'available'>
+(Pdb) return
+--Return--
+> src/models/book.py(52)is_available()->True
+-> return self.status is BookStatus.AVAILABLE
+(Pdb) continue
+> src/services/request_service.py(71)close_open_requests()
+-> open_requests = self._requests.list_open_for_book(book_id)
+(Pdb) p book_id
+1
+(Pdb) where
+  scripts/debug_demo.py(22)run()
+-> loan = loans.issue_book(owner.id, book.id, "Иван Петров", date.today() + timedelta(days=14))
+  src/services/loan_service.py(81)issue_book()
+-> closed = self._requests.close_open_requests(book.id)  # FR-18, одной транзакцией
+> src/services/request_service.py(71)close_open_requests()
+-> open_requests = self._requests.list_open_for_book(book_id)
+(Pdb) next
+> src/services/request_service.py(72)close_open_requests()
+-> for request in open_requests:
+(Pdb) p open_requests
+[]
+(Pdb) up
+> src/services/loan_service.py(81)issue_book()
+-> closed = self._requests.close_open_requests(book.id)  # FR-18, одной транзакцией
+(Pdb) p book.id
+1
+(Pdb) down
+> src/services/request_service.py(72)close_open_requests()
+-> for request in open_requests:
+(Pdb) continue
+Найдено книг: 1; выдача id=1; статус книги: on_loan
