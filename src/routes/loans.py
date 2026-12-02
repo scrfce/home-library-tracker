@@ -4,7 +4,7 @@ from datetime import date
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
-from src.routes.helpers import current_user, owner_required, services
+from src.routes.helpers import current_user, owner_required, safe_next, services
 from src.utils.validation import parse_date
 
 bp = Blueprint("loans", __name__)
@@ -43,7 +43,8 @@ def return_loan(loan_id: int):
         note=request.form.get("note"),
     )
     flash("Возврат оформлен.", "success")
-    return redirect(request.form.get("next") or url_for("catalog.book", book_id=loan.book_id))
+    fallback = url_for("catalog.book", book_id=loan.book_id)
+    return redirect(safe_next(request.form.get("next"), fallback))
 
 
 @bp.route("/loans")

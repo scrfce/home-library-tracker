@@ -3,8 +3,10 @@
 from flask import Blueprint, redirect, render_template, request, session, url_for
 
 from src.routes.helpers import current_user, login_required, owner_required, services
+from src.utils.logging import get_logger
 
 bp = Blueprint("auth", __name__)
+logger = get_logger(__name__)
 
 
 @bp.route("/login", methods=["GET", "POST"])
@@ -22,7 +24,10 @@ def login():
 @bp.route("/logout", methods=["POST"])
 def logout():
     """Выход из системы."""
+    user = current_user()
     session.clear()
+    if user is not None:
+        logger.info("Пользователь вышел из системы: id=%s", user.id)
     return redirect(url_for("auth.login"))
 
 

@@ -6,6 +6,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from config import settings
 from src.models import Base
+from src.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 def _register_unicode_lower(engine: Engine) -> None:
@@ -39,4 +42,5 @@ def create_session_factory(
     engine = create_engine(database_url or settings.DATABASE_URL, echo=echo)
     _register_unicode_lower(engine)
     Base.metadata.create_all(engine)
+    logger.debug("Подключение к базе данных готово: %s", engine.dialect.name)
     return sessionmaker(engine, expire_on_commit=False)

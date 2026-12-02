@@ -6,8 +6,11 @@ from config import settings
 from src.models import Role, User
 from src.models.repositories import UserRepository
 from src.utils.errors import AuthenticationError, BusinessRuleError, NotFoundError, ValidationError
+from src.utils.logging import get_logger, mask_email
 from src.utils.security import hash_password, verify_password
 from src.utils.validation import require_text, validate_email, validate_password
+
+logger = get_logger(__name__)
 
 
 class AuthService:
@@ -59,6 +62,7 @@ class AuthService:
         )
         self._users.add(user)
         self._session.commit()
+        logger.info("Зарегистрирован пользователь: id=%s, роль=%s", user.id, user.role.value)
         return user
 
     def login(self, email: str, password: str) -> User:
@@ -75,7 +79,9 @@ class AuthService:
 
         user = self._users.get_by_email(clean_email)
         if user is None or not verify_password(password, user.password_hash):
+            logger.warning("Неудачная попытка входа: email=%s", mask_email(clean_email))
             raise AuthenticationError("Неверный адрес электронной почты или пароль.")
+        logger.info("Пользователь вошёл в систему: id=%s, роль=%s", user.id, user.role.value)
         return user
 
     def get_user(self, user_id: int) -> User:

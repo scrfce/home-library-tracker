@@ -53,9 +53,11 @@ def other_owner(auth):
 
 
 @pytest.fixture
-def reader(auth):
-    """Читатель (не может изменять каталог)."""
-    return auth.register_user("Анна", "anna@example.com", "reader-pass-3", Role.READER)
+def reader(auth, owner):
+    """Читатель библиотеки Владельца (не может изменять каталог)."""
+    return auth.register_user(
+        "Анна", "anna@example.com", "reader-pass-3", Role.READER, library_owner_id=owner.id
+    )
 
 
 @pytest.fixture

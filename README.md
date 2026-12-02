@@ -52,12 +52,14 @@
 - [Стандарты кодирования](CODING_STANDARDS.md)
 - [Планирование модулей](docs/modules.md)
 - [Проверка соответствия архитектуре](docs/architecture-check.md)
+- [Отладка и найденные ошибки](docs/debugging.md)
+- [Система логирования](docs/logging.md)
 - [Функциональные требования (FR)](docs/requirements/functional.md)
 - [Нефункциональные требования (NFR)](docs/requirements/non-functional.md)
 - [Варианты использования и сценарии](docs/use-case.md)
 - [Комплект диаграмм (UML, IDEF0, DFD)](docs/diagrams/README.md)
 
-- Отчёты: [День 1](docs/reports/day-1-report.docx), [День 2](docs/reports/day-2-report.docx), [День 3](docs/reports/day-3-report.docx), [День 4](docs/reports/day-4-report.docx)
+- Отчёты: [День 1](docs/reports/day-1-report.docx), [День 2](docs/reports/day-2-report.docx), [День 3](docs/reports/day-3-report.docx), [День 4](docs/reports/day-4-report.docx), [День 5](docs/reports/day-5-report.docx), [День 6](docs/reports/day-6-report.docx)
 
 
 ## Диаграммы
@@ -87,7 +89,7 @@ home-library-tracker/
 │   ├── routes/        # HTTP-маршруты (Flask blueprints)
 │   ├── templates/     # HTML-шаблоны
 │   ├── static/        # CSS
-│   ├── utils/         # ошибки, проверка данных, безопасность, почта
+│   ├── utils/         # ошибки, проверка данных, безопасность, почта, логирование
 │   ├── app.py         # создание веб-приложения
 │   ├── database.py    # подключение к БД
 │   ├── main.py        # точка входа
@@ -99,7 +101,8 @@ home-library-tracker/
 ├── requirements.txt
 ├── .gitignore
 ├── LICENSE
-└── README.md
+├── README.md
+└── application.log    # журнал приложения (не хранится в Git)
 ```
 
 ## Запуск (Windows, PowerShell)
@@ -112,10 +115,24 @@ python -m src.main                  # запуск приложения: http://
 python -m src.main --send-reminders # проверка сроков и отправка напоминаний
 python -m src.demo                  # консольная демонстрация модулей
 python -m pytest -v                 # автотесты
-ruff check .                        # проверка стиля
+ruff check src tests config         # проверка стиля
+Get-Content application.log -Tail 30  # последние записи журнала
 ```
 
 Первый пользователь регистрируется на странице «Регистрация» и становится Владельцем. Читателей Владелец приглашает по ссылке (раздел «Приглашения»). Настройки задаются переменными окружения, см. `config/.env.example`.
+
+## Логирование
+
+Все события приложения пишутся в единый журнал `application.log` (ротация по 1 МБ, до трёх архивов). Формат записи:
+
+```
+2026-12-02 10:15:32 INFO Запуск приложения: режим=веб-сервер, адрес=127.0.0.1, порт=5000
+2026-12-02 10:16:01 INFO Пользователь вошёл в систему: id=1, роль=owner
+2026-12-02 10:17:14 WARNING Операция отклонена: POST /books/new — ValidationError: ...
+2026-12-02 10:18:45 ERROR Не удалось отправить напоминание: loan_id=3, email=m***@example.com
+```
+
+Пароли, токены и CSRF-токены в журнал не попадают, адреса электронной почты маскируются. Подробнее — [docs/logging.md](docs/logging.md). Журнал исключён из Git (`.gitignore`).
 
 ## Текущий статус
 
@@ -124,7 +141,7 @@ ruff check .                        # проверка стиля
 - [x] День 3: комплект диаграмм UML, IDEF0 и DFD
 - [x] День 4: структура проекта, стандарты кодирования, модули аутентификации, каталога и выдачи, автотесты
 - [x] День 5: запросы читателей, напоминания, приглашения, веб-интерфейс, точка входа, интеграционные тесты
-- [ ] День 6: отладка, DevTools, логирование
+- [x] День 6: отладка, поиск и исправление шести ошибок, единое логирование, повторное тестирование
 - [ ] Тестирование и документация
 
 ## Автор

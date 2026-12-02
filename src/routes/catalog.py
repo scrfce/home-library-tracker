@@ -23,7 +23,11 @@ def _form_values() -> dict:
     values["tags"] = request.form.get("tags")
     year = (values["year"] or "").strip()
     if year:
-        values["year"] = int(year) if year.isdigit() else year  # нечисловой год отклонит валидация
+        try:
+            values["year"] = int(year)
+        except ValueError:
+            # Нечисловой год (в том числе «²» и другие Unicode-цифры) отклонит валидация.
+            values["year"] = year
     else:
         values["year"] = None
     return values

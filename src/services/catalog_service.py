@@ -7,12 +7,15 @@ from src.models import Book, BookStatus, Category, Tag
 from src.models.repositories import BookRepository, LabelRepository, UserRepository
 from src.services.access import get_owned_book
 from src.utils.errors import AccessDeniedError, BusinessRuleError, ValidationError
+from src.utils.logging import get_logger
 from src.utils.validation import (
     require_text,
     validate_isbn,
     validate_tags,
     validate_year,
 )
+
+logger = get_logger(__name__)
 
 _EDITABLE_FIELDS = {"title", "author", "genre", "year", "isbn", "location", "condition"}
 _LABEL_FIELDS = {"category", "tags"}
@@ -68,6 +71,7 @@ class CatalogService:
         self._apply_labels(book, owner_id, category, tags)
         self._books.add(book)
         self._session.commit()
+        logger.info("Книга добавлена: id=%s, owner_id=%s", book.id, owner_id)
         return book
 
     def update_book(self, owner_id: int, book_id: int, **changes: object) -> Book:
@@ -105,6 +109,7 @@ class CatalogService:
         for field, value in cleaned.items():
             setattr(book, field, value)
         self._session.commit()
+        logger.info("Книга изменена: id=%s, поля=%s", book.id, ", ".join(sorted(changes)))
         return book
 
     def delete_book(self, owner_id: int, book_id: int) -> None:
@@ -118,6 +123,7 @@ class CatalogService:
             raise BusinessRuleError("Нельзя удалить книгу, которая сейчас выдана.")
         self._books.delete(book)
         self._session.commit()
+        logger.info("Книга удалена: id=%s, owner_id=%s", book_id, owner_id)
 
     def get_book(self, owner_id: int, book_id: int) -> Book:
         """Возвращает карточку книги (FR-09)."""
@@ -139,7 +145,7 @@ class CatalogService:
         if status is not None and not isinstance(status, BookStatus):
             raise ValidationError("Неизвестный статус книги.", "status")
         limit = settings.MAX_TEXT_LENGTH
-        return self._books.search(
+        found = self._books.search(
             owner_id,
             require_text(query, "запрос", limit, required=False),
             require_text(genre, "жанр", limit, required=False),
@@ -147,6 +153,8 @@ class CatalogService:
             require_text(category, "категория", limit, required=False),
             require_text(tag, "тег", limit, required=False),
         )
+        logger.debug("Поиск по каталогу: owner_id=%s, найдено=%s", owner_id, len(found))
+        return found
 
     def list_labels(self, owner_id: int) -> tuple[list[Category], list[Tag]]:
         """Возвращает категории и теги библиотеки (для форм и фильтров)."""

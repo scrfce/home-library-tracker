@@ -4,8 +4,9 @@ import hmac
 import secrets
 from dataclasses import dataclass
 from functools import wraps
+from urllib.parse import urlparse
 
-from flask import abort, current_app, flash, g, redirect, request, session, url_for
+from flask import abort, flash, g, redirect, request, session, url_for
 
 from src.models import User
 from src.services.auth_service import AuthService
@@ -13,6 +14,9 @@ from src.services.catalog_service import CatalogService
 from src.services.invitation_service import InvitationService
 from src.services.loan_service import LoanService
 from src.services.request_service import RequestService
+from src.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 @dataclass
@@ -98,10 +102,22 @@ def csrf_token() -> str:
     return session["csrf_token"]
 
 
+def safe_next(target: str | None, fallback: str) -> str:
+    """Возвращает адрес только внутри своего сайта (защита от открытого перенаправления)."""
+    if not target or not target.startswith("/") or target.startswith("//"):
+        return fallback
+    parsed = urlparse(target)
+    if parsed.scheme or parsed.netloc:
+        return fallback
+    return target
+
+
 def check_csrf() -> None:
     """Отклоняет изменяющие запросы без верного токена (код 400)."""
     if request.method in ("POST", "PUT", "PATCH", "DELETE"):
-        sent = request.form.get("csrf_token", "")
-        if not hmac.compare_digest(sent, session.get("csrf_token", "")):
-            current_app.logger.warning("Отклонён запрос без верного CSRF-токена: %s", request.path)
+        sent = request.form.get("csrf_token") or ""
+        expected = session.get("csrf_token") or ""
+        # Пустая сессия без токена не должна считаться совпадением.
+        if not sent or not expected or not hmac.compare_digest(sent, expected):
+            logger.warning("Отклонён запрос без верного CSRF-токена: %s", request.path)
             abort(400, description="Форма устарела. Обновите страницу и повторите действие.")

@@ -6,11 +6,14 @@ from sqlalchemy.orm import Session
 
 from config import settings
 from src.models import BookStatus, Borrower, Loan
-from src.models.repositories import BookRepository, LoanRepository
+from src.models.repositories import BookRepository, LoanRepository, UserRepository
 from src.services.access import get_owned_book
 from src.services.request_service import RequestService
-from src.utils.errors import BusinessRuleError, NotFoundError, ValidationError
+from src.utils.errors import AccessDeniedError, BusinessRuleError, NotFoundError, ValidationError
+from src.utils.logging import get_logger
 from src.utils.validation import require_text, validate_loan_dates
+
+logger = get_logger(__name__)
 
 
 class LoanService:
@@ -20,6 +23,7 @@ class LoanService:
         self._session = session
         self._books = BookRepository(session)
         self._loans = LoanRepository(session)
+        self._users = UserRepository(session)
         self._requests = requests or RequestService(session)
 
     def issue_book(
@@ -52,15 +56,30 @@ class LoanService:
             AccessDeniedError: Книга принадлежит другому Владельцу.
             BusinessRuleError: Книга уже выдана.
         """
-        name = require_text(borrower_name, "получатель", settings.MAX_NAME_LENGTH)
+        # Книга проверяется раньше дат: для отсутствующей книги нужен 404,
+        # а не сообщение о некорректном сроке возврата (BUG-004).
+        book = get_owned_book(self._books, owner_id, book_id)
+        if not book.is_available():
+            raise BusinessRuleError("Книга уже выдана.")
+
+        reader = None
+        if reader_id is not None:
+            reader = self._users.get(reader_id)
+            if reader is None:
+                raise NotFoundError("Читатель не найден.")
+            if reader.is_owner() or reader.library_owner_id != owner_id:
+                # Нельзя выдать книгу читателю из чужой библиотеки (BUG-003).
+                raise AccessDeniedError("Этот читатель не приглашён в вашу библиотеку.")
+
+        name = require_text(
+            borrower_name or (reader.name if reader else None),
+            "получатель",
+            settings.MAX_NAME_LENGTH,
+        )
         contact = require_text(
             borrower_contact, "контакт", settings.MAX_TEXT_LENGTH, required=False
         )
         start, end = validate_loan_dates(issue_date or date.today(), due_date)
-
-        book = get_owned_book(self._books, owner_id, book_id)
-        if not book.is_available():
-            raise BusinessRuleError("Книга уже выдана.")
 
         borrower = self._loans.add_borrower(
             Borrower(name=name, contact=contact, reader_id=reader_id)
@@ -69,8 +88,15 @@ class LoanService:
             Loan(book_id=book.id, borrower_id=borrower.id, issue_date=start, due_date=end)
         )
         book.change_status(BookStatus.ON_LOAN)
-        self._requests.close_open_requests(book.id)  # FR-18, одной транзакцией с выдачей
+        closed = self._requests.close_open_requests(book.id)  # FR-18, одной транзакцией
         self._session.commit()
+        logger.info(
+            "Книга выдана: book_id=%s, loan_id=%s, reader_id=%s, закрыто запросов=%s",
+            book.id,
+            loan.id,
+            reader_id,
+            closed,
+        )
         return loan
 
     def return_book(
@@ -103,6 +129,7 @@ class LoanService:
         loan.close(end)
         loan.book.change_status(BookStatus.AVAILABLE)
         self._session.commit()
+        logger.info("Книга возвращена: book_id=%s, loan_id=%s", loan.book_id, loan.id)
         return loan
 
     def list_active_loans(self, owner_id: int) -> list[Loan]:

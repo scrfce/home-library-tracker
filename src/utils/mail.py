@@ -6,6 +6,9 @@ from typing import Protocol
 
 from config import settings
 from src.utils.errors import AppError
+from src.utils.logging import get_logger, mask_email
+
+logger = get_logger(__name__)
 
 
 class MailError(AppError):
@@ -24,6 +27,7 @@ class ConsoleMailSender:
 
     def send(self, to: str, subject: str, body: str) -> None:
         print(f"[письмо] Кому: {to}\n[письмо] Тема: {subject}\n[письмо] {body}\n")
+        logger.debug("Письмо выведено в консоль: to=%s, subject=%s", mask_email(to), subject)
 
 
 class SmtpMailSender:
@@ -47,7 +51,9 @@ class SmtpMailSender:
                     server.login(self._user, self._password)
                 server.send_message(message)
         except (OSError, smtplib.SMTPException) as error:
+            logger.error("Ошибка SMTP при отправке на %s: %s", mask_email(to), error)
             raise MailError(f"Не удалось отправить письмо: {error}") from error
+        logger.info("Письмо отправлено через SMTP: to=%s", mask_email(to))
 
 
 def create_mail_sender() -> MailSender:

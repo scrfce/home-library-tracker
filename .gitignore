@@ -16,6 +16,10 @@ htmlcov/
 *.db
 backups/
 
+# Журналы приложения (могут содержать данные пользователей)
+*.log
+application.log*
+
 # IDE и система
 .vscode/
 .idea/

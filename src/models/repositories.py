@@ -18,9 +18,16 @@ from src.models.request import BookRequest, RequestStatus
 from src.models.user import Role, User
 
 
-def _lower_like(column, pattern: str):
-    """Регистронезависимое сравнение (lower() подменён в database.py на Unicode-версию)."""
-    return func.lower(column).like(pattern)
+def _lower_like(column, value: str):
+    """Регистронезависимый поиск подстроки с экранированием шаблонов LIKE.
+
+    Символы ``%``, ``_`` и ``\\`` в запросе пользователя считаются обычным
+    текстом, а не шаблоном, иначе поиск «%» возвращал бы весь каталог.
+    """
+    escaped = (
+        value.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    )
+    return func.lower(column).like(f"%{escaped}%", escape="\\")
 
 
 class UserRepository:
@@ -75,12 +82,9 @@ class BookRepository:
         """Ищет книги Владельца по названию или автору и фильтрует по остальным признакам."""
         stmt = select(Book).where(Book.owner_id == owner_id)
         if query:
-            pattern = f"%{query.lower()}%"
-            stmt = stmt.where(
-                or_(_lower_like(Book.title, pattern), _lower_like(Book.author, pattern))
-            )
+            stmt = stmt.where(or_(_lower_like(Book.title, query), _lower_like(Book.author, query)))
         if genre:
-            stmt = stmt.where(_lower_like(Book.genre, f"%{genre.lower()}%"))
+            stmt = stmt.where(_lower_like(Book.genre, genre))
         if status is not None:
             stmt = stmt.where(Book.status == status)
         if category:
@@ -190,7 +194,7 @@ class LoanRepository:
             .where(Book.owner_id == owner_id)
         )
         if borrower_name:
-            stmt = stmt.where(_lower_like(Borrower.name, f"%{borrower_name.lower()}%"))
+            stmt = stmt.where(_lower_like(Borrower.name, borrower_name))
         return list(self._session.scalars(stmt.order_by(Loan.id.desc())))
 
 

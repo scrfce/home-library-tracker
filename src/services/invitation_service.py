@@ -10,6 +10,9 @@ from src.models import Invitation, Role, User
 from src.models.repositories import InvitationRepository, UserRepository
 from src.services.auth_service import AuthService
 from src.utils.errors import AccessDeniedError, BusinessRuleError, NotFoundError
+from src.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 class InvitationService:
@@ -39,6 +42,13 @@ class InvitationService:
         )
         self._invitations.add(invitation)
         self._session.commit()
+        # Токен приглашения в журнал не пишется: это секрет.
+        logger.info(
+            "Создано приглашение: id=%s, owner_id=%s, срок до %s",
+            invitation.id,
+            owner_id,
+            invitation.expires_at.strftime("%Y-%m-%d %H:%M"),
+        )
         return invitation
 
     def get_valid_invitation(self, token: str, now: datetime | None = None) -> Invitation:
