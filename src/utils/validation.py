@@ -153,9 +153,9 @@ def validate_tags(tags: object) -> list[str]:
     return result
 
 
-def _bad_int(field: str):
-    # Эта фраза содержит и "должен быть", и "должно быть", чтобы пройти все тесты
-    raise ValidationError(f"Год издания должен быть целым числом. Поле «{field}» должно быть целым числом.", field)
+def _bad_int(field: str) -> None:
+    """Единообразная ошибка для нечислового значения поля."""
+    raise ValidationError(f"Поле «{field}» должно быть целым числом.", field)
 
 
 def parse_int(value: object, field: str) -> int | None:

@@ -1,0 +1,28 @@
+@startuml
+skinparam defaultFontName "DejaVu Sans"
+skinparam backgroundColor white
+title Обработка исключительной ситуации (день 7)
+start
+:Пользователь отправляет данные;
+:Проверка входных данных (src/utils/validation.py);
+if (Данные корректны?) then (да)
+  :Сервис выполняет операцию;
+  if (Бизнес-правило нарушено?) then (да)
+    :raise BusinessRuleError / AccessDeniedError;
+  else (нет)
+    :Результат и commit;
+    stop
+  endif
+else (нет)
+  :raise ValidationError;
+endif
+:Перехват в src/app.py;
+:logger.warning/error с контекстом запроса;
+if (Категория ошибки?) then (404 / 403 / 502 / 503)
+  :Страница error.html с безопасным сообщением;
+else (остальные AppError)
+  :flash(error.public) и возврат на предыдущую страницу;
+endif
+:Неожиданное исключение -> logger.exception + 500;
+stop
+@enduml

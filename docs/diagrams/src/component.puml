@@ -73,4 +73,8 @@ DB -up- ISql
 Rem -right-> ISmtp : письма
 Mail -left- ISmtp
 Entry .down.> Rem : запуск по расписанию
+component "Валидация и обработка ошибок\n(errors.py, validation.py, app.py)" as ERR
+ERR ..> Database : ошибки БД
+ERR ..> Web : коды ответа и сообщения
 @enduml
+

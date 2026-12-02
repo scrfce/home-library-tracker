@@ -16,7 +16,11 @@ from src.utils.errors import (
     AccessDeniedError,
     AppError,
     AuthenticationError,
+    BusinessRuleError,
+    DatabaseError,
+    ExternalServiceError,
     NotFoundError,
+    ValidationError,
 )
 
 logger = logging.getLogger(__name__)
@@ -131,12 +135,31 @@ def _register_error_handlers(app: Flask) -> None:
         logger.warning("Отказ в доступе: %s (%s)", error, _where())
         return render_template("error.html", code=403, message=str(error)), 403
 
+    @app.errorhandler(DatabaseError)
+    def database_error(error):
+        logger.error("Ошибка базы данных: %s (%s)", error, _where())
+        return (
+            render_template("error.html", code=error.status_code, message=error.public),
+            error.status_code,
+        )
+
+    @app.errorhandler(ExternalServiceError)
+    def external_service_error(error):
+        logger.error("Ошибка внешнего сервиса: %s (%s)", error, _where())
+        return (
+            render_template("error.html", code=error.status_code, message=error.public),
+            error.status_code,
+        )
+
     @app.errorhandler(AppError)
     def app_error(error):
         # Неудачный вход уже записан сервисом аутентификации.
         if not isinstance(error, AuthenticationError):
             logger.warning("Некорректные данные или нарушение правил: %s (%s)", error, _where())
-        flash(str(error), "error")
+        # Сообщения валидации содержат только название поля и понятны пользователю.
+        # Для остальных категорий показывается безопасный текст из исключения.
+        message = str(error) if isinstance(error, (ValidationError, BusinessRuleError)) else error.public
+        flash(message, "error")
         return redirect(_back())
 
     @app.errorhandler(HTTPException)

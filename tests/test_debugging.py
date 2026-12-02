@@ -81,7 +81,7 @@ def test_bug_005_non_decimal_year_is_rejected_without_crash(client, year):
         client, "/books/new", {"title": "Проверка года", "author": "Автор", "year": year}
     )
     assert response.status_code == 200
-    assert "Год издания должен быть целым числом" in text(response)
+    assert "должно быть целым числом" in text(response)
     assert "Проверка года" not in text(client.get("/books"))
 
 

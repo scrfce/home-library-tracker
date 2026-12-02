@@ -5,11 +5,11 @@ from email.message import EmailMessage
 from typing import Protocol
 
 from config import settings
-from src.utils.errors import AppError
+from src.utils.errors import ExternalServiceError
 
 
-class MailError(AppError):
-    """Письмо не удалось отправить."""
+class MailError(ExternalServiceError):
+    """Письмо не удалось отправить (внешний SMTP-сервис)."""
 
 
 class MailSender(Protocol):
@@ -47,7 +47,10 @@ class SmtpMailSender:
                     server.login(self._user, self._password)
                 server.send_message(message)
         except (OSError, smtplib.SMTPException) as error:
-            raise MailError(f"Не удалось отправить письмо: {error}") from error
+            raise MailError(
+                f"Не удалось отправить письмо через SMTP {self._host}:{self._port}: {error}",
+                public="Почтовый сервис временно недоступен. Письмо не отправлено.",
+            ) from error
 
 
 def create_mail_sender() -> MailSender:

@@ -13,7 +13,7 @@ skinparam ArrowColor #1F3A5F
 skinparam ClassFontSize 17
 skinparam ClassAttributeFontSize 16
 skinparam defaultFontSize 16
-title Диаграмма классов (обновлена по результатам реализации, день 5)
+title Диаграмма классов (обновлена по результатам реализации, день 7)
 
 class User {
   - id : int
@@ -116,4 +116,38 @@ note left of User
   Библиотека — это набор книг Владельца (Book.owner),
   Читатель принадлежит библиотеке через libraryOwnerId.
 end note
+
+' --- Собственные исключения (день 7) ---
+class AppError <<exception>> {
+  + message : String
+  + field : String
+  + public : String
+  + status_code : int
+}
+class ValidationError <<exception>> {
+  + field : String
+}
+class AuthenticationError <<exception>>
+class AccessDeniedError <<exception>>
+class NotFoundError <<exception>>
+class BusinessRuleError <<exception>>
+class ExternalServiceError <<exception>> {
+  + status_code = 502
+}
+class MailError <<exception>>
+class DatabaseError <<exception>> {
+  + status_code = 503
+}
+class ConfigurationError <<exception>>
+AppError <|-- ValidationError
+AppError <|-- AuthenticationError
+AppError <|-- AccessDeniedError
+AppError <|-- NotFoundError
+AppError <|-- BusinessRuleError
+AppError <|-- ExternalServiceError
+AppError <|-- DatabaseError
+AppError <|-- ConfigurationError
+ExternalServiceError <|-- MailError
+src.utils.validation ..> ValidationError : создаёт
+src.services.. ..> AppError : выбрасывают
 @enduml
