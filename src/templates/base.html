@@ -3,38 +3,52 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#3b5bdb">
   <title>{% block title %}ДомБиблиотека{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
+  {% set ep = request.endpoint or '' %}
   <header class="topbar">
-    <a class="brand" href="{{ url_for('catalog.books') }}">📚 ДомБиблиотека</a>
-    <nav>
+    <div class="topbar-inner">
+      <a class="brand" href="{{ url_for('catalog.books') }}"><span class="brand-logo">📚</span><span>ДомБиблиотека</span></a>
       {% if current_user %}
-        <a href="{{ url_for('catalog.books') }}">Книги</a>
-        {% if current_user.is_owner() %}
-          <a href="{{ url_for('loans.active') }}">На руках</a>
-          <a href="{{ url_for('loans.history') }}">История</a>
-          <a href="{{ url_for('book_requests.requests_list') }}">Запросы</a>
-          <a href="{{ url_for('auth.invitations') }}">Приглашения</a>
-        {% else %}
-          <a href="{{ url_for('book_requests.my_books') }}">Мои книги</a>
-        {% endif %}
-        <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button class="link" type="submit">Выйти ({{ current_user.name }})</button>
-        </form>
+        <nav class="nav" aria-label="Основное меню">
+          <a href="{{ url_for('catalog.books') }}" class="{{ 'active' if ep.startswith('catalog.') }}">📖 Книги</a>
+          {% if current_user.is_owner() %}
+            <a href="{{ url_for('loans.active') }}" class="{{ 'active' if ep == 'loans.active' }}">📤 На руках</a>
+            <a href="{{ url_for('loans.history') }}" class="{{ 'active' if ep == 'loans.history' }}">🕘 История</a>
+            <a href="{{ url_for('book_requests.requests_list') }}" class="{{ 'active' if ep == 'book_requests.requests_list' }}">✉️ Запросы</a>
+            <a href="{{ url_for('auth.invitations') }}" class="{{ 'active' if ep == 'auth.invitations' }}">👥 Приглашения</a>
+          {% else %}
+            <a href="{{ url_for('book_requests.my_books') }}" class="{{ 'active' if ep == 'book_requests.my_books' }}">🎒 Мои книги</a>
+          {% endif %}
+        </nav>
+        <div class="userbox">
+          <span class="avatar" aria-hidden="true">{{ current_user.name[:1]|upper }}</span>
+          <span class="user-name">{{ current_user.name }}</span>
+          <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn-secondary btn-sm" type="submit">Выйти</button>
+          </form>
+        </div>
       {% else %}
-        <a href="{{ url_for('auth.login') }}">Вход</a>
-        <a href="{{ url_for('auth.register') }}">Регистрация</a>
+        <nav class="nav" aria-label="Вход"></nav>
+        <div class="userbox">
+          <a class="btn btn-secondary btn-sm" href="{{ url_for('auth.login') }}">Войти</a>
+          <a class="btn btn-sm" href="{{ url_for('auth.register') }}">Регистрация</a>
+        </div>
       {% endif %}
-    </nav>
+    </div>
   </header>
   <main class="container">
+    <div class="content" style="width:100%">
     {% for category, message in get_flashed_messages(with_categories=true) %}
-      <div class="flash {{ category }}">{{ message }}</div>
+      <div class="flash {{ category }}" role="alert"><span>{{ '✅' if category == 'success' else '⚠️' }}</span><span>{{ message }}</span></div>
     {% endfor %}
     {% block content %}{% endblock %}
+    </div>
   </main>
+  <footer class="footer">ДомБиблиотека · учёт домашней библиотеки</footer>
 </body>
 </html>

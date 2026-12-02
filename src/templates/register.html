@@ -1,12 +1,20 @@
 {% extends "base.html" %}
 {% block title %}Регистрация — ДомБиблиотека{% endblock %}
+{% block body_class %}auth{% endblock %}
 {% block content %}
-<h1>Регистрация Владельца</h1>
-<form method="post" class="card narrow">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <label>Имя <input name="name" maxlength="100" required autofocus></label>
-  <label>Электронная почта <input type="email" name="email" required></label>
-  <label>Пароль (не короче 8 символов) <input type="password" name="password" minlength="8" required></label>
-  <button type="submit">Зарегистрироваться</button>
-</form>
+<div class="auth-box" style="margin:0 auto">
+  <div class="auth-head">
+    <div class="auth-logo">📚</div>
+    <h1>Создайте библиотеку</h1>
+    <p>Регистрация Владельца: вы будете вести каталог и выдавать книги</p>
+  </div>
+  <form method="post" class="card auth-card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Ваше имя <input name="name" maxlength="100" placeholder="Например, Мария" autocomplete="name" required autofocus></label>
+    <label>Электронная почта <input type="email" name="email" placeholder="name@example.com" autocomplete="email" required></label>
+    <label>Пароль <span class="hint">(не короче 8 символов)</span> <input type="password" name="password" minlength="8" placeholder="Придумайте пароль" autocomplete="new-password" required></label>
+    <button type="submit" class="btn-lg btn-block">Зарегистрироваться</button>
+  </form>
+  <p class="auth-alt">Уже есть учётная запись? <a href="{{ url_for('auth.login') }}">Войти</a></p>
+</div>
 {% endblock %}

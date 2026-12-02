@@ -1,27 +1,36 @@
 {% extends "base.html" %}
 {% block title %}На руках — ДомБиблиотека{% endblock %}
 {% block content %}
-<h1>Книги на руках</h1>
+<div class="page-head"><div><h1>Книги на руках</h1><p class="muted">Кто и когда должен вернуть книги. Просроченные выделены цветом.</p></div></div>
 {% if loans %}
-<div class="table-wrap"><table>
+<div class="table-wrap">
+<table class="responsive">
   <thead><tr><th>Книга</th><th>Получатель</th><th>Выдана</th><th>Срок возврата</th><th></th></tr></thead>
   <tbody>
   {% for item in loans %}
     <tr class="{{ 'overdue' if item.is_overdue(today) }}">
-      <td><a href="{{ url_for('catalog.book', book_id=item.book_id) }}">{{ item.book.title }}</a></td>
-      <td>{{ item.borrower.name }}</td>
-      <td>{{ item.issue_date.strftime('%d.%m.%Y') }}</td>
-      <td>{{ item.due_date.strftime('%d.%m.%Y') }}{% if item.is_overdue(today) %} <span class="badge bad">просрочено на {{ item.days_overdue(today) }} дн.</span>{% endif %}</td>
-      <td>
+      <td data-label="Книга"><div><a href="{{ url_for('catalog.book', book_id=item.book_id) }}"><strong>{{ item.book.title }}</strong></a><br><span class="muted">{{ item.book.author }}</span></div></td>
+      <td data-label="Получатель">{{ item.borrower.name }}</td>
+      <td data-label="Выдана">{{ item.issue_date.strftime('%d.%m.%Y') }}</td>
+      <td data-label="Срок возврата">{{ item.due_date.strftime('%d.%m.%Y') }}{% if item.is_overdue(today) %} <span class="badge bad">⏰ просрочено на {{ item.days_overdue(today) }} дн.</span>{% endif %}</td>
+      <td data-label="">
         <form method="post" action="{{ url_for('loans.return_loan', loan_id=item.id) }}" class="inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="next" value="{{ url_for('loans.active') }}">
-          <button type="submit">Принять возврат</button>
+          <button type="submit" class="btn-ok btn-sm">Принять возврат</button>
         </form>
       </td>
     </tr>
   {% endfor %}
   </tbody>
-</table></div>
-{% else %}<p class="muted">Все книги на месте.</p>{% endif %}
+</table>
+</div>
+{% else %}
+<div class="empty">
+  <div class="icon">🎉</div>
+  <h2>Все книги на месте</h2>
+  <p>Сейчас нет книг на руках. Когда вы выдадите книгу, она появится здесь.</p>
+  <a class="btn btn-lg" href="{{ url_for('catalog.books') }}">Перейти к каталогу</a>
+</div>
+{% endif %}
 {% endblock %}

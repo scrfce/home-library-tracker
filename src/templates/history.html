@@ -1,25 +1,32 @@
 {% extends "base.html" %}
 {% block title %}История — ДомБиблиотека{% endblock %}
 {% block content %}
-<h1>История выдач</h1>
-<form method="get" class="card filters">
-  <label>Получатель <input name="name" value="{{ name }}"></label>
-  <button type="submit">Найти</button>
+<div class="page-head"><div><h1>История выдач</h1><p class="muted">Все выдачи и возвраты, новые записи сверху</p></div></div>
+<form method="get" class="card">
+  <div class="search">
+    <input class="grow" type="search" name="name" value="{{ name }}" placeholder="🔍 Имя получателя" aria-label="Имя получателя">
+    <button type="submit" class="btn-lg">Найти</button>
+    {% if name %}<a class="btn btn-secondary btn-lg" href="{{ url_for('loans.history') }}">Сбросить</a>{% endif %}
+  </div>
 </form>
 {% if loans %}
-<div class="table-wrap"><table>
+<div class="table-wrap">
+<table class="responsive">
   <thead><tr><th>Книга</th><th>Получатель</th><th>Выдана</th><th>Срок</th><th>Возвращена</th></tr></thead>
   <tbody>
   {% for item in loans %}
     <tr>
-      <td><a href="{{ url_for('catalog.book', book_id=item.book_id) }}">{{ item.book.title }}</a></td>
-      <td>{{ item.borrower.name }}</td>
-      <td>{{ item.issue_date.strftime('%d.%m.%Y') }}</td>
-      <td>{{ item.due_date.strftime('%d.%m.%Y') }}</td>
-      <td>{% if item.return_date %}{{ item.return_date.strftime('%d.%m.%Y') }}{% if item.days_overdue(today) %} <span class="badge bad">+{{ item.days_overdue(today) }} дн.</span>{% endif %}{% else %}—{% endif %}</td>
+      <td data-label="Книга"><a href="{{ url_for('catalog.book', book_id=item.book_id) }}"><strong>{{ item.book.title }}</strong></a></td>
+      <td data-label="Получатель">{{ item.borrower.name }}</td>
+      <td data-label="Выдана">{{ item.issue_date.strftime('%d.%m.%Y') }}</td>
+      <td data-label="Срок">{{ item.due_date.strftime('%d.%m.%Y') }}</td>
+      <td data-label="Возвращена">{% if item.return_date %}{{ item.return_date.strftime('%d.%m.%Y') }}{% if item.days_overdue(today) %} <span class="badge bad">+{{ item.days_overdue(today) }} дн.</span>{% endif %}{% else %}<span class="badge warn">на руках</span>{% endif %}</td>
     </tr>
   {% endfor %}
   </tbody>
-</table></div>
-{% else %}<p class="muted">Записей нет.</p>{% endif %}
+</table>
+</div>
+{% else %}
+<div class="empty"><div class="icon">🕘</div><h2>Записей нет</h2><p>{% if name %}Для этого получателя выдач не найдено.{% else %}История появится после первой выдачи книги.{% endif %}</p></div>
+{% endif %}
 {% endblock %}

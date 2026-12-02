@@ -1,13 +1,20 @@
 {% extends "base.html" %}
 {% block title %}Вход — ДомБиблиотека{% endblock %}
+{% block body_class %}auth{% endblock %}
 {% block content %}
-<h1>Вход</h1>
-{% if request.args.get('registered') %}<div class="flash success">Регистрация выполнена. Войдите в систему.</div>{% endif %}
-<form method="post" class="card narrow">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <label>Электронная почта <input type="email" name="email" required autofocus></label>
-  <label>Пароль <input type="password" name="password" required></label>
-  <button type="submit">Войти</button>
-  <p class="muted">Нет учётной записи? <a href="{{ url_for('auth.register') }}">Зарегистрироваться</a></p>
-</form>
+<div class="auth-box" style="margin:0 auto">
+  <div class="auth-head">
+    <div class="auth-logo">📚</div>
+    <h1>Вход</h1>
+    <p>Войдите, чтобы управлять домашней библиотекой</p>
+  </div>
+  {% if request.args.get('registered') %}<div class="flash success" role="alert"><span>✅</span><span>Регистрация выполнена. Войдите в систему.</span></div>{% endif %}
+  <form method="post" class="card auth-card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Электронная почта <input type="email" name="email" placeholder="name@example.com" autocomplete="email" required autofocus></label>
+    <label>Пароль <input type="password" name="password" placeholder="Введите пароль" autocomplete="current-password" required></label>
+    <button type="submit" class="btn-lg btn-block">Войти</button>
+  </form>
+  <p class="auth-alt">Нет учётной записи? <a href="{{ url_for('auth.register') }}">Зарегистрироваться</a></p>
+</div>
 {% endblock %}

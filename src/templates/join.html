@@ -1,13 +1,19 @@
 {% extends "base.html" %}
 {% block title %}Регистрация читателя — ДомБиблиотека{% endblock %}
+{% block body_class %}auth{% endblock %}
 {% block content %}
-<h1>Приглашение в библиотеку</h1>
-<p>Вас пригласили в домашнюю библиотеку. Создайте учётную запись Читателя.</p>
-<form method="post" class="card narrow">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <label>Имя <input name="name" maxlength="100" required autofocus></label>
-  <label>Электронная почта <input type="email" name="email" required></label>
-  <label>Пароль (не короче 8 символов) <input type="password" name="password" minlength="8" required></label>
-  <button type="submit">Зарегистрироваться</button>
-</form>
+<div class="auth-box" style="margin:0 auto">
+  <div class="auth-head">
+    <div class="auth-logo">💌</div>
+    <h1>Вас пригласили в библиотеку</h1>
+    <p>Создайте учётную запись Читателя, чтобы смотреть каталог и просить книги</p>
+  </div>
+  <form method="post" class="card auth-card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Ваше имя <input name="name" maxlength="100" autocomplete="name" required autofocus></label>
+    <label>Электронная почта <input type="email" name="email" autocomplete="email" required></label>
+    <label>Пароль <span class="hint">(не короче 8 символов)</span> <input type="password" name="password" minlength="8" autocomplete="new-password" required></label>
+    <button type="submit" class="btn-lg btn-block">Присоединиться</button>
+  </form>
+</div>
 {% endblock %}

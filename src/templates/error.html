@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Ошибка {{ code }} — ДомБиблиотека{% endblock %}
 {% block content %}
-<h1>Ошибка {{ code }}</h1>
-<p>{{ message }}</p>
-<p><a href="{{ url_for('catalog.books') }}">Вернуться к каталогу</a></p>
+<div class="empty">
+  <div class="icon">{{ '🔒' if code == 403 else ('🔍' if code == 404 else '🛠️') }}</div>
+  <h1>Ошибка {{ code }}</h1>
+  <p>{{ message }}</p>
+  <a class="btn btn-lg" href="{{ url_for('catalog.books') }}">Вернуться к каталогу</a>
+</div>
 {% endblock %}

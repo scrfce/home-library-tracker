@@ -1,17 +1,24 @@
 {% extends "base.html" %}
 {% block title %}Приглашения — ДомБиблиотека{% endblock %}
 {% block content %}
-<h1>Приглашение читателя</h1>
-<p>Создайте персональную ссылку и передайте её Читателю. Ссылка действует 7 суток и даёт доступ только к вашему каталогу.</p>
-<form method="post" class="card narrow">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <button type="submit">Создать ссылку-приглашение</button>
-</form>
-{% if link %}
-  <div class="card">
-    <p><strong>Ссылка для Читателя:</strong></p>
-    <p class="link-box">{{ link }}</p>
-    <p class="muted">Действует до {{ expires.strftime('%d.%m.%Y %H:%M') }}</p>
-  </div>
-{% endif %}
+<div class="page-head"><div><h1>Приглашение читателя</h1><p class="muted">Читатель смотрит ваш каталог и может попросить книгу</p></div></div>
+<div class="grid-2">
+  <section class="card">
+    <h2>👥 Новая ссылка</h2>
+    <p>Создайте персональную ссылку и передайте её Читателю. Ссылка действует 7 суток и даёт доступ только к вашему каталогу.</p>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn-lg">Создать ссылку-приглашение</button>
+    </form>
+  </section>
+  <section class="card">
+    <h2>🔗 Ссылка для Читателя</h2>
+    {% if link %}
+      <p class="link-box">{{ link }}</p>
+      <p class="muted">Действует до {{ expires.strftime('%d.%m.%Y %H:%M') }}. Скопируйте ссылку и отправьте её Читателю.</p>
+    {% else %}
+      <p class="muted">Здесь появится ссылка после создания.</p>
+    {% endif %}
+  </section>
+</div>
 {% endblock %}

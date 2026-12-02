@@ -1,21 +1,39 @@
 {% extends "base.html" %}
 {% block title %}{{ 'Изменение книги' if book else 'Новая книга' }} — ДомБиблиотека{% endblock %}
 {% block content %}
-<h1>{{ 'Изменение книги' if book else 'Новая книга' }}</h1>
-<form method="post" class="card narrow">
+<div class="page-head">
+  <div>
+    <a class="back" href="{{ url_for('catalog.book', book_id=book.id) if book else url_for('catalog.books') }}">← Назад</a>
+    <h1>{{ 'Изменение книги' if book else 'Новая книга' }}</h1>
+    <p class="muted">Поля со звёздочкой обязательны</p>
+  </div>
+</div>
+
+{# --- БЛОК ВЫВОДА ОШИБКИ --- #}
+{% if error_message %}
+<div class="alert alert-error" style="color: red; border: 1px solid red; padding: 10px; margin-bottom: 20px;">
+  {{ error_message }}
+</div>
+{% endif %}
+{# ------------------------- #}
+
+<form method="post" class="card">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <label>Название * <input name="title" maxlength="200" required value="{{ book.title if book else '' }}"></label>
-  <label>Автор * <input name="author" maxlength="200" required value="{{ book.author if book else '' }}"></label>
-  <label>Жанр <input name="genre" maxlength="200" value="{{ (book.genre or '') if book else '' }}"></label>
-  <label>Год издания <input name="year" inputmode="numeric" value="{{ (book.year or '') if book else '' }}"></label>
-  <label>ISBN <input name="isbn" maxlength="20" value="{{ (book.isbn or '') if book else '' }}"></label>
-  <label>Место хранения <input name="location" maxlength="200" value="{{ (book.location or '') if book else '' }}"></label>
-  <label>Состояние <input name="condition" maxlength="200" value="{{ (book.condition or '') if book else '' }}"></label>
-  <label>Категория <input name="category" maxlength="100" value="{{ book.category.name if book and book.category else '' }}"></label>
-  <label>Теги через запятую (до 10) <input name="tags" value="{{ book.tags | map(attribute='name') | join(', ') if book else '' }}"></label>
-  <div class="row">
-    <button type="submit">Сохранить</button>
-    <a class="button secondary" href="{{ url_for('catalog.book', book_id=book.id) if book else url_for('catalog.books') }}">Отмена</a>
+  <div class="form-grid">
+    {# Используем form_data, если она есть (при ошибке), иначе берем из book #}
+    <label>Название * <input name="title" maxlength="200" required autofocus value="{{ form_data.title if form_data else (book.title if book else '') }}"></label>
+    <label>Автор * <input name="author" maxlength="200" required value="{{ form_data.author if form_data else (book.author if book else '') }}"></label>
+    <label>Жанр <input name="genre" maxlength="200" placeholder="например, роман" value="{{ form_data.genre if form_data else ((book.genre or '') if book else '') }}"></label>
+    <label>Год издания <input name="year" inputmode="numeric" placeholder="1967" value="{{ form_data.year if form_data else ((book.year or '') if book else '') }}"></label>
+    <label>ISBN <input name="isbn" maxlength="20" value="{{ form_data.isbn if form_data else ((book.isbn or '') if book else '') }}"></label>
+    <label>Место хранения <input name="location" maxlength="200" placeholder="Шкаф 2, полка 3" value="{{ form_data.location if form_data else ((book.location or '') if book else '') }}"></label>
+    <label>Состояние <input name="condition" maxlength="200" placeholder="хорошее" value="{{ form_data.condition if form_data else ((book.condition or '') if book else '') }}"></label>
+    <label>Категория <input name="category" maxlength="100" placeholder="Классика" value="{{ form_data.category if form_data else ((book.category.name if book and book.category else '')) }}"></label>
+    <label class="full">Теги <span class="hint">через запятую, не более 10</span> <input name="tags" placeholder="роман, русская" value="{{ form_data.tags if form_data else ((book.tags | map(attribute='name') | join(', ')) if book else '') }}"></label>
+  </div>
+  <div class="actions">
+    <button type="submit" class="btn-lg">💾 Сохранить</button>
+    <a class="btn btn-secondary btn-lg" href="{{ url_for('catalog.book', book_id=book.id) if book else url_for('catalog.books') }}">Отмена</a>
   </div>
 </form>
 {% endblock %}

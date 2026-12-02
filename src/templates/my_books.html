@@ -1,19 +1,24 @@
 {% extends "base.html" %}
 {% block title %}Мои книги — ДомБиблиотека{% endblock %}
 {% block content %}
-<h1>Мои книги</h1>
+<div class="page-head"><div><h1>Мои книги</h1><p class="muted">Книги, которые вам выдали, и сроки возврата</p></div></div>
 {% if loans %}
-<div class="table-wrap"><table>
+<div class="table-wrap">
+<table class="responsive">
   <thead><tr><th>Книга</th><th>Выдана</th><th>Срок возврата</th></tr></thead>
   <tbody>
   {% for item in loans %}
     <tr class="{{ 'overdue' if item.is_overdue(today) }}">
-      <td><a href="{{ url_for('catalog.book', book_id=item.book_id) }}">{{ item.book.title }}</a></td>
-      <td>{{ item.issue_date.strftime('%d.%m.%Y') }}</td>
-      <td>{{ item.due_date.strftime('%d.%m.%Y') }}{% if item.is_overdue(today) %} <span class="badge bad">просрочено</span>{% endif %}</td>
+      <td data-label="Книга"><div><a href="{{ url_for('catalog.book', book_id=item.book_id) }}"><strong>{{ item.book.title }}</strong></a><br><span class="muted">{{ item.book.author }}</span></div></td>
+      <td data-label="Выдана">{{ item.issue_date.strftime('%d.%m.%Y') }}</td>
+      <td data-label="Срок возврата">{{ item.due_date.strftime('%d.%m.%Y') }}{% if item.is_overdue(today) %} <span class="badge bad">⏰ просрочено</span>{% endif %}</td>
     </tr>
   {% endfor %}
   </tbody>
-</table></div>
-{% else %}<p class="muted">У вас нет выданных книг.</p>{% endif %}
+</table>
+</div>
+{% else %}
+<div class="empty"><div class="icon">🎒</div><h2>У вас нет выданных книг</h2><p>Выберите книгу в каталоге и отправьте запрос Владельцу.</p>
+  <a class="btn btn-lg" href="{{ url_for('catalog.books') }}">Открыть каталог</a></div>
+{% endif %}
 {% endblock %}
