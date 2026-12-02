@@ -1,5 +1,6 @@
 """Модуль «Выдача и возврат»: учёт выдачи книг (FR-10–FR-13)."""
 
+import logging
 from datetime import date
 
 from sqlalchemy.orm import Session
@@ -9,11 +10,10 @@ from src.models import BookStatus, Borrower, Loan
 from src.models.repositories import BookRepository, LoanRepository, UserRepository
 from src.services.access import get_owned_book
 from src.services.request_service import RequestService
-from src.utils.errors import AccessDeniedError, BusinessRuleError, NotFoundError, ValidationError
-from src.utils.logging import get_logger
+from src.utils.errors import BusinessRuleError, NotFoundError, ValidationError, AccessDeniedError
 from src.utils.validation import require_text, validate_loan_dates
 
-logger = get_logger(__name__)
+logger = logging.getLogger(__name__)
 
 
 class LoanService:
@@ -56,21 +56,7 @@ class LoanService:
             AccessDeniedError: Книга принадлежит другому Владельцу.
             BusinessRuleError: Книга уже выдана.
         """
-        # Книга проверяется раньше дат: для отсутствующей книги нужен 404,
-        # а не сообщение о некорректном сроке возврата (BUG-004).
-        book = get_owned_book(self._books, owner_id, book_id)
-        if not book.is_available():
-            raise BusinessRuleError("Книга уже выдана.")
-
-        reader = None
-        if reader_id is not None:
-            reader = self._users.get(reader_id)
-            if reader is None:
-                raise NotFoundError("Читатель не найден.")
-            if reader.is_owner() or reader.library_owner_id != owner_id:
-                # Нельзя выдать книгу читателю из чужой библиотеки (BUG-003).
-                raise AccessDeniedError("Этот читатель не приглашён в вашу библиотеку.")
-
+        reader = self._find_library_reader(owner_id, reader_id)
         name = require_text(
             borrower_name or (reader.name if reader else None),
             "получатель",
@@ -79,7 +65,24 @@ class LoanService:
         contact = require_text(
             borrower_contact, "контакт", settings.MAX_TEXT_LENGTH, required=False
         )
-        start, end = validate_loan_dates(issue_date or date.today(), due_date)
+        # 1. Сначала ищем книгу
+        book = self._books.get(book_id)
+        if book is None:
+            raise NotFoundError("Книга не найдена.")
+
+        # 2. Проверяем, что книга принадлежит текущему владельцу
+        if book.owner_id != owner_id:
+            raise AccessDeniedError("Нельзя выдать чужую книгу.")
+
+        # 3. Проверяем, не выдана ли книга уже
+        active_loan = self._loans.get_open_for_book(book.id)
+        if active_loan:
+            raise BusinessRuleError("Книга уже выдана.")
+
+        # Определяем дату выдачи (если не передана, берем сегодня)
+        start_date = issue_date or date.today()
+        # Проверяем даты
+        start, end = validate_loan_dates(start_date, due_date)
 
         borrower = self._loans.add_borrower(
             Borrower(name=name, contact=contact, reader_id=reader_id)
@@ -91,10 +94,10 @@ class LoanService:
         closed = self._requests.close_open_requests(book.id)  # FR-18, одной транзакцией
         self._session.commit()
         logger.info(
-            "Книга выдана: book_id=%s, loan_id=%s, reader_id=%s, закрыто запросов=%s",
+            "Книга id=%s выдана (выдача id=%s, срок до %s, закрыто запросов: %s)",
             book.id,
             loan.id,
-            reader_id,
+            end.isoformat(),
             closed,
         )
         return loan
@@ -129,7 +132,10 @@ class LoanService:
         loan.close(end)
         loan.book.change_status(BookStatus.AVAILABLE)
         self._session.commit()
-        logger.info("Книга возвращена: book_id=%s, loan_id=%s", loan.book_id, loan.id)
+        late = loan.days_overdue(end)
+        logger.info(
+            "Книга id=%s возвращена (выдача id=%s, просрочка дней: %s)", loan.book_id, loan.id, late
+        )
         return loan
 
     def list_active_loans(self, owner_id: int) -> list[Loan]:
@@ -159,3 +165,15 @@ class LoanService:
         """Возвращает историю выдач Владельца, при необходимости по получателю (FR-13)."""
         name = require_text(borrower_name, "получатель", settings.MAX_NAME_LENGTH, required=False)
         return self._loans.list_history(owner_id, name)
+
+    def _find_library_reader(self, owner_id: int, reader_id: int | None):
+        if reader_id is None:
+            return None
+        reader = self._users.get(reader_id)
+        if reader is None or reader.is_owner():
+            # Если пользователя нет или это владелец
+            raise NotFoundError("Читатель не найден в вашей библиотеке.")
+        if reader.library_owner_id != owner_id:
+            # Если пользователь есть, но он из чужой библиотеки
+            raise AccessDeniedError("Нельзя выдать книгу читателю из чужой библиотеки.")
+        return reader

@@ -4,31 +4,29 @@ from datetime import date
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
-from src.routes.helpers import current_user, owner_required, safe_next, services
+from src.routes.helpers import current_user, owner_required, safe_redirect_target, services
+from src.utils.errors import BusinessRuleError, AccessDeniedError, NotFoundError, ValidationError
 from src.utils.validation import parse_date
-
 bp = Blueprint("loans", __name__)
-
 
 @bp.route("/books/<int:book_id>/issue", methods=["POST"])
 @owner_required
 def issue(book_id: int):
     """Оформление выдачи книги (FR-10)."""
     owner = current_user()
-    reader_id = request.form.get("reader_id", type=int)
-    borrower_name = request.form.get("borrower_name")
-    if reader_id:
-        reader = services().auth.get_user(reader_id)
-        borrower_name = borrower_name or reader.name
-    services().loans.issue_book(
-        owner.id,
-        book_id,
-        borrower_name,
-        parse_date(request.form.get("due_date"), "срок возврата"),
-        borrower_contact=request.form.get("borrower_contact"),
-        reader_id=reader_id,
-    )
-    flash("Книга выдана.", "success")
+    try:
+        services().loans.issue_book(
+            owner.id,
+            book_id,
+            request.form.get("borrower_name"),
+            parse_date(request.form.get("due_date"), "срок возврата"),
+            borrower_contact=request.form.get("borrower_contact"),
+            reader_id=request.form.get("reader_id", type=int),
+        )
+        flash("Книга выдана.", "success")
+    except (BusinessRuleError, AccessDeniedError, NotFoundError, ValidationError) as e:
+        flash(str(e), "error")
+
     return redirect(url_for("catalog.book", book_id=book_id))
 
 
@@ -43,8 +41,8 @@ def return_loan(loan_id: int):
         note=request.form.get("note"),
     )
     flash("Возврат оформлен.", "success")
-    fallback = url_for("catalog.book", book_id=loan.book_id)
-    return redirect(safe_next(request.form.get("next"), fallback))
+    default = url_for("catalog.book", book_id=loan.book_id)
+    return redirect(safe_redirect_target(request.form.get("next"), default))
 
 
 @bp.route("/loans")

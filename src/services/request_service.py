@@ -1,15 +1,16 @@
 """Модуль «Запросы читателей»: запросы на книги (FR-16, FR-18)."""
 
+import logging
+
 from sqlalchemy.orm import Session
 
 from config import settings
 from src.models import BookRequest, RequestStatus
 from src.models.repositories import BookRepository, RequestRepository, UserRepository
 from src.utils.errors import AccessDeniedError, BusinessRuleError, NotFoundError
-from src.utils.logging import get_logger
 from src.utils.validation import require_text
 
-logger = get_logger(__name__)
+logger = logging.getLogger(__name__)
 
 
 class RequestService:
@@ -53,10 +54,7 @@ class RequestService:
         self._requests.add(request)
         self._session.commit()
         logger.info(
-            "Создан запрос читателя: id=%s, book_id=%s, reader_id=%s",
-            request.id,
-            book_id,
-            reader_id,
+            "Создан запрос id=%s на книгу id=%s (читатель id=%s)", request.id, book_id, reader_id
         )
         return request
 
@@ -73,8 +71,6 @@ class RequestService:
         open_requests = self._requests.list_open_for_book(book_id)
         for request in open_requests:
             request.close()
-        if open_requests:
-            logger.info("Закрыто запросов на книгу book_id=%s: %s", book_id, len(open_requests))
         return len(open_requests)
 
     @staticmethod

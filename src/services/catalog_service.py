@@ -1,5 +1,7 @@
 """Модуль «Каталог»: ведение каталога книг и поиск (FR-04–FR-09, FR-14)."""
 
+import logging
+
 from sqlalchemy.orm import Session
 
 from config import settings
@@ -7,7 +9,6 @@ from src.models import Book, BookStatus, Category, Tag
 from src.models.repositories import BookRepository, LabelRepository, UserRepository
 from src.services.access import get_owned_book
 from src.utils.errors import AccessDeniedError, BusinessRuleError, ValidationError
-from src.utils.logging import get_logger
 from src.utils.validation import (
     require_text,
     validate_isbn,
@@ -15,7 +16,7 @@ from src.utils.validation import (
     validate_year,
 )
 
-logger = get_logger(__name__)
+logger = logging.getLogger(__name__)
 
 _EDITABLE_FIELDS = {"title", "author", "genre", "year", "isbn", "location", "condition"}
 _LABEL_FIELDS = {"category", "tags"}
@@ -71,7 +72,7 @@ class CatalogService:
         self._apply_labels(book, owner_id, category, tags)
         self._books.add(book)
         self._session.commit()
-        logger.info("Книга добавлена: id=%s, owner_id=%s", book.id, owner_id)
+        logger.info("Добавлена книга id=%s (владелец id=%s)", book.id, owner_id)
         return book
 
     def update_book(self, owner_id: int, book_id: int, **changes: object) -> Book:
@@ -109,7 +110,7 @@ class CatalogService:
         for field, value in cleaned.items():
             setattr(book, field, value)
         self._session.commit()
-        logger.info("Книга изменена: id=%s, поля=%s", book.id, ", ".join(sorted(changes)))
+        logger.info("Изменена книга id=%s, поля: %s", book.id, ", ".join(sorted(changes)))
         return book
 
     def delete_book(self, owner_id: int, book_id: int) -> None:
@@ -123,7 +124,7 @@ class CatalogService:
             raise BusinessRuleError("Нельзя удалить книгу, которая сейчас выдана.")
         self._books.delete(book)
         self._session.commit()
-        logger.info("Книга удалена: id=%s, owner_id=%s", book_id, owner_id)
+        logger.info("Удалена книга id=%s (владелец id=%s)", book_id, owner_id)
 
     def get_book(self, owner_id: int, book_id: int) -> Book:
         """Возвращает карточку книги (FR-09)."""
@@ -153,7 +154,7 @@ class CatalogService:
             require_text(category, "категория", limit, required=False),
             require_text(tag, "тег", limit, required=False),
         )
-        logger.debug("Поиск по каталогу: owner_id=%s, найдено=%s", owner_id, len(found))
+        logger.debug("Поиск книг: владелец id=%s, найдено %s", owner_id, len(found))
         return found
 
     def list_labels(self, owner_id: int) -> tuple[list[Category], list[Tag]]:

@@ -58,7 +58,7 @@ def test_issue_due_date_too_far(loans, owner, book):
 
 def test_issue_missing_book(loans, owner):
     with pytest.raises(NotFoundError):
-        loans.issue_book(owner.id, 999, "Иван", TODAY + timedelta(days=3))
+        loans.issue_book(owner.id, 999, "Иван", date.today() + timedelta(days=3))
 
 
 def test_other_owner_cannot_issue_foreign_book(loans, other_owner, book):

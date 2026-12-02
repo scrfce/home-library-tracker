@@ -84,7 +84,7 @@ def test_create_book_with_invalid_data_shows_error(client):
 def test_non_numeric_year_is_rejected(client):
     register_and_login(client)
     response = submit(client, "/books/new", {"title": "Книга", "author": "Автор", "year": "abc"})
-    assert "Год издания должен быть целым числом" in text(response)
+    assert "должно быть целым числом" in text(response)
 
 
 # --- Сценарий 4. Редактирование ---

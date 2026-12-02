@@ -7,7 +7,7 @@
 from datetime import datetime
 
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from src.models.book import Book, BookStatus
 from src.models.invitation import Invitation
@@ -18,16 +18,20 @@ from src.models.request import BookRequest, RequestStatus
 from src.models.user import Role, User
 
 
-def _lower_like(column, value: str):
-    """Регистронезависимый поиск подстроки с экранированием шаблонов LIKE.
+def _contains(column, text: str):
+    """Регистронезависимый поиск подстроки.
 
-    Символы ``%``, ``_`` и ``\\`` в запросе пользователя считаются обычным
-    текстом, а не шаблоном, иначе поиск «%» возвращал бы весь каталог.
+    Символы ``%`` и ``_`` в тексте экранируются, иначе они работали бы как
+    шаблоны LIKE (поиск «%» находил бы все книги). Функция lower() подменена
+    в database.py на Unicode-версию, поэтому кириллица обрабатывается верно.
     """
-    escaped = (
-        value.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    )
+    escaped = text.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return func.lower(column).like(f"%{escaped}%", escape="\\")
+
+
+# Связанные объекты выдачи загружаются одним запросом (иначе на каждую строку списка
+# выполнялось бы по два дополнительных запроса).
+_LOAN_LOAD = (joinedload(Loan.book), joinedload(Loan.borrower))
 
 
 class UserRepository:
@@ -82,16 +86,17 @@ class BookRepository:
         """Ищет книги Владельца по названию или автору и фильтрует по остальным признакам."""
         stmt = select(Book).where(Book.owner_id == owner_id)
         if query:
-            stmt = stmt.where(or_(_lower_like(Book.title, query), _lower_like(Book.author, query)))
+            stmt = stmt.where(or_(_contains(Book.title, query), _contains(Book.author, query)))
         if genre:
-            stmt = stmt.where(_lower_like(Book.genre, genre))
+            stmt = stmt.where(_contains(Book.genre, genre))
         if status is not None:
             stmt = stmt.where(Book.status == status)
         if category:
             stmt = stmt.where(Book.category.has(func.lower(Category.name) == category.lower()))
         if tag:
             stmt = stmt.where(Book.tags.any(func.lower(Tag.name) == tag.lower()))
-        return list(self._session.scalars(stmt.order_by(Book.title, Book.id)))
+        stmt = stmt.options(joinedload(Book.category)).order_by(Book.title, Book.id)
+        return list(self._session.scalars(stmt))
 
 
 class LabelRepository:
@@ -161,13 +166,19 @@ class LoanRepository:
             select(Loan)
             .join(Book, Loan.book_id == Book.id)
             .where(Book.owner_id == owner_id, Loan.return_date.is_(None))
+            .options(*_LOAN_LOAD)
             .order_by(Loan.due_date, Loan.id)
         )
         return list(self._session.scalars(stmt))
 
     def list_all_open(self) -> list[Loan]:
         """Все невозвращённые выдачи (для ежедневной проверки сроков)."""
-        stmt = select(Loan).where(Loan.return_date.is_(None)).order_by(Loan.due_date, Loan.id)
+        stmt = (
+            select(Loan)
+            .where(Loan.return_date.is_(None))
+            .options(*_LOAN_LOAD)
+            .order_by(Loan.due_date, Loan.id)
+        )
         return list(self._session.scalars(stmt))
 
     def list_open_for_reader(self, reader_id: int) -> list[Loan]:
@@ -176,13 +187,19 @@ class LoanRepository:
             select(Loan)
             .join(Borrower, Loan.borrower_id == Borrower.id)
             .where(Borrower.reader_id == reader_id, Loan.return_date.is_(None))
+            .options(*_LOAN_LOAD)
             .order_by(Loan.due_date, Loan.id)
         )
         return list(self._session.scalars(stmt))
 
     def list_by_book(self, book_id: int) -> list[Loan]:
         """Вся история выдач книги, новые записи первыми."""
-        stmt = select(Loan).where(Loan.book_id == book_id).order_by(Loan.id.desc())
+        stmt = (
+            select(Loan)
+            .where(Loan.book_id == book_id)
+            .options(*_LOAN_LOAD)
+            .order_by(Loan.id.desc())
+        )
         return list(self._session.scalars(stmt))
 
     def list_history(self, owner_id: int, borrower_name: str | None = None) -> list[Loan]:
@@ -194,8 +211,8 @@ class LoanRepository:
             .where(Book.owner_id == owner_id)
         )
         if borrower_name:
-            stmt = stmt.where(_lower_like(Borrower.name, borrower_name))
-        return list(self._session.scalars(stmt.order_by(Loan.id.desc())))
+            stmt = stmt.where(_contains(Borrower.name, borrower_name))
+        return list(self._session.scalars(stmt.options(*_LOAN_LOAD).order_by(Loan.id.desc())))
 
 
 class RequestRepository:
@@ -229,6 +246,7 @@ class RequestRepository:
             select(BookRequest)
             .join(Book, BookRequest.book_id == Book.id)
             .where(Book.owner_id == owner_id)
+            .options(joinedload(BookRequest.book), joinedload(BookRequest.reader))
             .order_by(BookRequest.id.desc())
         )
         return list(self._session.scalars(stmt))

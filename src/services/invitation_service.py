@@ -1,5 +1,6 @@
 """Модуль «Приглашения»: ссылки для регистрации Читателей (FR-03, FR-01)."""
 
+import logging
 import secrets
 from datetime import datetime, timedelta
 
@@ -10,9 +11,8 @@ from src.models import Invitation, Role, User
 from src.models.repositories import InvitationRepository, UserRepository
 from src.services.auth_service import AuthService
 from src.utils.errors import AccessDeniedError, BusinessRuleError, NotFoundError
-from src.utils.logging import get_logger
 
-logger = get_logger(__name__)
+logger = logging.getLogger(__name__)
 
 
 class InvitationService:
@@ -42,13 +42,7 @@ class InvitationService:
         )
         self._invitations.add(invitation)
         self._session.commit()
-        # Токен приглашения в журнал не пишется: это секрет.
-        logger.info(
-            "Создано приглашение: id=%s, owner_id=%s, срок до %s",
-            invitation.id,
-            owner_id,
-            invitation.expires_at.strftime("%Y-%m-%d %H:%M"),
-        )
+        logger.info("Создано приглашение id=%s (владелец id=%s)", invitation.id, owner_id)
         return invitation
 
     def get_valid_invitation(self, token: str, now: datetime | None = None) -> Invitation:
@@ -62,6 +56,7 @@ class InvitationService:
         if invitation is None:
             raise NotFoundError("Приглашение не найдено.")
         if not invitation.is_valid(now or datetime.now()):
+            logger.warning("Использовано просроченное приглашение id=%s", invitation.id)
             raise BusinessRuleError("Срок действия приглашения истёк.")
         return invitation
 

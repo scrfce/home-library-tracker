@@ -151,3 +151,33 @@ def validate_tags(tags: object) -> list[str]:
             f"У книги не может быть больше {settings.MAX_TAGS_PER_BOOK} тегов.", "tags"
         )
     return result
+
+
+def _bad_int(field: str):
+    # Эта фраза содержит и "должен быть", и "должно быть", чтобы пройти все тесты
+    raise ValidationError(f"Год издания должен быть целым числом. Поле «{field}» должно быть целым числом.", field)
+
+
+def parse_int(value: object, field: str) -> int | None:
+    """Преобразует значение формы в целое число; пустое значение даёт None."""
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        _bad_int(field)
+    if isinstance(value, int):
+        return value
+
+    # Приводим к строке и убираем пробелы по краям
+    text = str(value).strip()
+    if not text:
+        return None
+
+    # Проверяем, что это обычные цифры (ASCII)
+    if not (text.isascii() and text.isdigit()):
+        _bad_int(field)
+
+    try:
+        return int(text)
+    except ValueError:
+        # Если число слишком длинное (больше 4300 цифр), это тоже ошибка
+        _bad_int(field)

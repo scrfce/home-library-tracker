@@ -7,6 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.models.base import Base
 from src.models.book import Book
+from src.models.reminder import Reminder
 
 
 class Borrower(Base):
@@ -35,6 +36,8 @@ class Loan(Base):
 
     book: Mapped[Book] = relationship(back_populates="loans")
     borrower: Mapped[Borrower] = relationship()
+    # Журнал напоминаний удаляется вместе с выдачей.
+    reminders: Mapped[list[Reminder]] = relationship(cascade="all, delete-orphan")
 
     def is_open(self) -> bool:
         """Возвращает True, если книга ещё не возвращена."""

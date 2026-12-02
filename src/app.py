@@ -12,10 +12,15 @@ from config import settings
 from src.database import create_session_factory
 from src.routes import auth, book_requests, catalog, loans
 from src.routes.helpers import check_csrf, csrf_token, services
-from src.utils.errors import AccessDeniedError, AppError, NotFoundError
-from src.utils.logging import configure_logging, get_logger
+from src.utils.errors import (
+    AccessDeniedError,
+    AppError,
+    AuthenticationError,
+    NotFoundError,
+)
 
-logger = get_logger(__name__)
+logger = logging.getLogger(__name__)
+_DEFAULT_SECRET_KEY = "dev-only-secret-change-me"
 
 
 def create_app(config: dict | None = None, session_factory=None) -> Flask:
@@ -35,8 +40,10 @@ def create_app(config: dict | None = None, session_factory=None) -> Flask:
     if config:
         app.config.update(config)
     app.config["SESSION_FACTORY"] = session_factory or create_session_factory()
-    if not app.config.get("TESTING"):
-        configure_logging()
+    if app.config["SECRET_KEY"] == _DEFAULT_SECRET_KEY and not app.config.get("TESTING"):
+        logger.warning(
+            "Используется секретный ключ по умолчанию: задайте HOMELIBRARY_SECRET_KEY в окружении"
+        )
 
     _register_hooks(app)
     for module in (auth, catalog, loans, book_requests):
@@ -48,7 +55,6 @@ def create_app(config: dict | None = None, session_factory=None) -> Flask:
         """Проверка работоспособности приложения."""
         return jsonify(status="ok")
 
-    logger.info("Приложение создано: подключены модули auth, catalog, loans, book_requests")
     return app
 
 
@@ -59,8 +65,7 @@ def _register_hooks(app: Flask) -> None:
     def open_session() -> None:
         if request.endpoint == "static":
             return
-        g.request_started = time.perf_counter()
-        logger.debug("Запрос: %s %s", request.method, request.path)
+        g.started = time.perf_counter()
         g.db = app.config["SESSION_FACTORY"]()
         g.user = None
         user_id = session.get("user_id")
@@ -68,29 +73,22 @@ def _register_hooks(app: Flask) -> None:
             try:
                 g.user = services().auth.get_user(user_id)
             except NotFoundError:
-                logger.warning("Сессия ссылается на удалённого пользователя id=%s", user_id)
                 session.clear()
         check_csrf()
 
     @app.after_request
     def log_request(response):
-        started = g.get("request_started")
-        if started is not None:
-            elapsed_ms = (time.perf_counter() - started) * 1000
-            level = logging.INFO
-            if response.status_code >= 500:
-                level = logging.ERROR
-            elif response.status_code >= 400:
-                level = logging.WARNING
-            else:
-                level = logging.DEBUG
-            logger.log(
-                level,
-                "%s %s -> %s (%.1f мс)",
+        # Регистрируется шаблон маршрута, а не адрес: в адресе может быть токен приглашения.
+        if "started" in g:
+            rule = request.url_rule.rule if request.url_rule else "(нет маршрута)"
+            user = g.user.id if g.get("user") else None
+            logger.debug(
+                "%s %s -> %s за %.1f мс, пользователь id=%s",
                 request.method,
-                request.path,
+                rule,
                 response.status_code,
-                elapsed_ms,
+                (time.perf_counter() - g.started) * 1000,
+                user,
             )
         return response
 
@@ -113,56 +111,44 @@ def _back() -> str:
     return url_for("catalog.books")
 
 
+def _where() -> str:
+    """Краткое описание запроса и пользователя для записей журнала."""
+    user = g.user.id if g.get("user") else None
+    rule = request.url_rule.rule if request.url_rule else request.path
+    return f"{request.method} {rule}, пользователь id={user}"
+
+
 def _register_error_handlers(app: Flask) -> None:
-    """Преобразует ошибки сервисов в сообщения пользователю и коды ответа."""
+    """Преобразует ошибки сервисов в сообщения пользователю, коды ответа и записи журнала."""
 
     @app.errorhandler(NotFoundError)
     def not_found(error):
-        logger.warning("Объект не найден: %s %s — %s", request.method, request.path, error)
+        logger.info("Не найдено: %s (%s)", error, _where())
         return render_template("error.html", code=404, message=str(error)), 404
 
     @app.errorhandler(AccessDeniedError)
     def access_denied(error):
-        logger.warning("Доступ запрещён: %s %s — %s", request.method, request.path, error)
+        logger.warning("Отказ в доступе: %s (%s)", error, _where())
         return render_template("error.html", code=403, message=str(error)), 403
 
     @app.errorhandler(AppError)
     def app_error(error):
-        # Ошибки проверки и правил показываются сообщением на предыдущей странице.
-        logger.warning(
-            "Операция отклонена: %s %s — %s: %s",
-            request.method,
-            request.path,
-            type(error).__name__,
-            error,
-        )
+        # Неудачный вход уже записан сервисом аутентификации.
+        if not isinstance(error, AuthenticationError):
+            logger.warning("Некорректные данные или нарушение правил: %s (%s)", error, _where())
         flash(str(error), "error")
         return redirect(_back())
 
     @app.errorhandler(HTTPException)
     def http_error(error):
-        if error.code and error.code >= 500:
-            logger.error("HTTP-ошибка %s: %s %s", error.code, request.method, request.path)
-        else:
-            logger.warning(
-                "HTTP-ошибка %s: %s %s — %s",
-                error.code,
-                request.method,
-                request.path,
-                error.description,
-            )
         messages = {403: "Недостаточно прав для этого действия.", 404: "Страница не найдена."}
         message = messages.get(error.code, error.description)
+        logger.info("HTTP %s: %s (%s)", error.code, error.name, _where())
         return render_template("error.html", code=error.code, message=message), error.code
 
     @app.errorhandler(Exception)
     def unexpected_error(error):
-        if app.config.get("TESTING"):
-            raise error
-        logger.exception("Необработанная ошибка: %s %s", request.method, request.path)
-        return (
-            render_template(
-                "error.html", code=500, message="Внутренняя ошибка сервера. Попробуйте позже."
-            ),
-            500,
-        )
+        # Подробности и стек вызовов — только в журнал, пользователю — общее сообщение.
+        logger.exception("Необработанная ошибка (%s): %s", _where(), error)
+        message = "Внутренняя ошибка приложения. Подробности записаны в журнал."
+        return render_template("error.html", code=500, message=message), 500

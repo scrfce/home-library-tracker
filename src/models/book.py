@@ -42,6 +42,10 @@ class Book(Base):
     loans: Mapped[list["Loan"]] = relationship(  # noqa: F821
         back_populates="book", cascade="all, delete-orphan", order_by="Loan.id"
     )
+    # Запросы читателей тоже удаляются вместе с книгой, чтобы не оставалось записей-сирот.
+    requests: Mapped[list["BookRequest"]] = relationship(  # noqa: F821
+        back_populates="book", cascade="all, delete-orphan"
+    )
 
     def is_available(self) -> bool:
         """Возвращает True, если книгу можно выдать."""

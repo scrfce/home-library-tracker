@@ -1,5 +1,6 @@
 """Модуль «Напоминания»: письма о приближающемся и истёкшем сроке возврата (FR-15)."""
 
+import logging
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
@@ -8,10 +9,9 @@ from sqlalchemy.orm import Session
 from src.models import Loan, ReminderKind
 from src.models.repositories import LoanRepository, ReminderRepository, UserRepository
 from src.utils.errors import AppError
-from src.utils.logging import get_logger, mask_email
 from src.utils.mail import MailSender
 
-logger = get_logger(__name__)
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -41,37 +41,22 @@ class ReminderService:
         """
         current = today or date.today()
         report = ReminderReport()
-        logger.info("Проверка сроков возврата на %s", current.isoformat())
         for loan in self._loans.list_all_open():
             kind = self._kind_for(loan, current)
             if kind is None or self._reminders.exists(loan.id, kind):
                 report.skipped += 1
                 continue
             owner = self._users.get(loan.book.owner_id)
-            if owner is None:
-                logger.error("Владелец книги не найден: loan_id=%s", loan.id)
-                report.failed.append(f"loan_id={loan.id}: владелец не найден")
-                continue
             subject, body = self._compose(loan, kind)
             try:
                 self._mail.send(owner.email, subject, body)
             except AppError as error:
-                logger.error(
-                    "Не удалось отправить напоминание: loan_id=%s, email=%s — %s",
-                    loan.id,
-                    mask_email(owner.email),
-                    error,
-                )
+                logger.error("Не удалось отправить напоминание по выдаче id=%s: %s", loan.id, error)
                 report.failed.append(f"{owner.email}: {error}")
                 continue
             self._reminders.add(loan.id, kind, datetime.now())
             report.sent.append(owner.email)
-            logger.info(
-                "Отправлено напоминание: loan_id=%s, вид=%s, email=%s",
-                loan.id,
-                kind.value,
-                mask_email(owner.email),
-            )
+            logger.info("Отправлено напоминание (%s) по выдаче id=%s", kind.value, loan.id)
         self._session.commit()
         logger.info(
             "Проверка сроков завершена: отправлено %s, ошибок %s, пропущено %s",

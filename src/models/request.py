@@ -30,7 +30,7 @@ class BookRequest(Base):
     status: Mapped[RequestStatus] = mapped_column(Enum(RequestStatus), default=RequestStatus.OPEN)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
-    book: Mapped[Book] = relationship()
+    book: Mapped[Book] = relationship(back_populates="requests")
     reader: Mapped[User] = relationship()
 
     def close(self) -> None:

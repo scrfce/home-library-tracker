@@ -6,16 +6,14 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from config import settings
 from src.models import Base
-from src.utils.logging import get_logger
-
-logger = get_logger(__name__)
 
 
-def _register_unicode_lower(engine: Engine) -> None:
-    """Подменяет lower() в SQLite версией с поддержкой Unicode.
+def _configure_sqlite(engine: Engine) -> None:
+    """Настраивает каждое соединение SQLite.
 
-    Встроенная функция SQLite приводит к нижнему регистру только латиницу,
-    поэтому без подмены поиск «булгаков» не находит «Булгаков».
+    Подменяет lower() версией с поддержкой Unicode (встроенная функция приводит к
+    нижнему регистру только латиницу) и включает контроль внешних ключей, который
+    в SQLite по умолчанию выключен.
     """
     if engine.dialect.name != "sqlite":
         return
@@ -28,6 +26,7 @@ def _register_unicode_lower(engine: Engine) -> None:
             lambda value: value.lower() if value is not None else None,
             deterministic=True,
         )
+        dbapi_connection.execute("PRAGMA foreign_keys = ON")
 
 
 def create_session_factory(
@@ -40,7 +39,6 @@ def create_session_factory(
         echo: Выводить SQL-запросы в консоль (для отладки).
     """
     engine = create_engine(database_url or settings.DATABASE_URL, echo=echo)
-    _register_unicode_lower(engine)
+    _configure_sqlite(engine)
     Base.metadata.create_all(engine)
-    logger.debug("Подключение к базе данных готово: %s", engine.dialect.name)
     return sessionmaker(engine, expire_on_commit=False)

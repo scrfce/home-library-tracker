@@ -46,8 +46,9 @@ SMTP_USER = os.getenv("HOMELIBRARY_SMTP_USER", "")
 SMTP_PASSWORD = os.getenv("HOMELIBRARY_SMTP_PASSWORD", "")
 MAIL_FROM = os.getenv("HOMELIBRARY_MAIL_FROM", "homelibrary@example.com")
 
-# Логирование (День 6): единый журнал приложения в корне проекта.
-LOG_FILE = Path(os.getenv("HOMELIBRARY_LOG_FILE", str(BASE_DIR / "application.log")))
-LOG_LEVEL = os.getenv("HOMELIBRARY_LOG_LEVEL", "INFO").upper()
-LOG_MAX_BYTES = int(os.getenv("HOMELIBRARY_LOG_MAX_BYTES", "1000000"))
-LOG_BACKUP_COUNT = int(os.getenv("HOMELIBRARY_LOG_BACKUP_COUNT", "3"))
+# Журнал событий (День 6): файл application.log с ротацией, чтобы он не рос бесконечно.
+LOG_DIR = Path(os.getenv("HOMELIBRARY_LOG_DIR", str(BASE_DIR / "logs")))
+LOG_FILE = "application.log"
+LOG_LEVEL = os.getenv("HOMELIBRARY_LOG_LEVEL", "INFO")
+LOG_MAX_BYTES = 1_000_000
+LOG_BACKUP_COUNT = 3

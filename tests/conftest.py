@@ -17,6 +17,12 @@ def fast_password_hash(monkeypatch):
     monkeypatch.setattr(settings, "PASSWORD_HASH_ITERATIONS", 1000)
 
 
+@pytest.fixture(autouse=True)
+def isolated_log_dir(monkeypatch, tmp_path):
+    """Тесты пишут журнал во временный каталог, а не в logs/ проекта."""
+    monkeypatch.setattr(settings, "LOG_DIR", tmp_path / "logs")
+
+
 @pytest.fixture
 def session():
     """Новая пустая база SQLite в памяти для каждого теста."""
