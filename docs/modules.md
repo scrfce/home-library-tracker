@@ -77,3 +77,8 @@ home-library-tracker/
 - `tests/test_error_handling.py` — 11 сценариев обработки исключений.
 
 Подробности: `docs/error-handling.md`.
+
+## Отчёты по практическим работам
+
+- [День 6. Отладка и логирование](../reports/day-6-report.docx)
+- [День 7. Обработка исключений и валидация данных](../reports/day-7-report.docx)
