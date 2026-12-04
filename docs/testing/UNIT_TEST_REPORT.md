@@ -96,5 +96,6 @@ def test_ut05_parse_date_rejects_wrong_format(value):
 - [Автоматические тесты](../testing/screenshots/day10_tests_code.png)
 - [Успешный запуск тестов](../testing/screenshots/day10_tests_passed.png)
 - [Отчёт о покрытии](../testing/screenshots/day10_coverage.png)
-- [CI: успех](../testing/screenshots/day10_ci_success.png)
-- [CI: намеренная ошибка](../testing/screenshots/day10_ci_failure.png)
+- [CI: успех](../testing/screenshots/day10_ci_success.png) — [run #2](https://github.com/scrfce/home-library-tracker/actions/runs/47262686136)
+- [CI: намеренная ошибка](../testing/screenshots/day10_ci_failure.png) — [run #4](https://github.com/scrfce/home-library-tracker/actions/runs/47263069751)
+- После восстановления теста повторный запуск также завершился успешно; намеренно сломанных тестов в проекте нет.
