@@ -63,8 +63,16 @@ class InvitationService:
     def register_reader(
         self, token: str, name: str, email: str, password: str, now: datetime | None = None
     ) -> User:
-        """Регистрирует Читателя в библиотеке Владельца, создавшего приглашение (FR-01)."""
+        """Регистрирует Читателя в библиотеке Владельца, создавшего приглашение (FR-01).
+
+        Ссылка персональная (FR-03): после успешной регистрации она удаляется,
+        поэтому второй Читатель не может присоединиться по тому же токену.
+        """
         invitation = self.get_valid_invitation(token, now)
-        return self._auth.register_user(
+        user = self._auth.register_user(
             name, email, password, role=Role.READER, library_owner_id=invitation.owner_id
         )
+        self._invitations.delete(invitation)
+        self._session.commit()
+        logger.info("Приглашение id=%s использовано и удалено", invitation.id)
+        return user

@@ -117,6 +117,12 @@ def parse_date(value: object, field: str, required: bool = True) -> date | None:
     text = require_text(value, field, 10, required=required)
     if text is None:
         return None
+    # Python 3.11+ понимает и «20261204», и недельные даты «2026-W01-1»,
+    # поэтому явно ограничиваем формат ГГГГ-ММ-ДД, заявленный в документации.
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        raise ValidationError(
+            f"Поле «{field}» должно быть датой в формате ГГГГ-ММ-ДД.", field
+        )
     try:
         return date.fromisoformat(text)
     except ValueError as error:
