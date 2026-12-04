@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from src.models.book import Book, BookStatus
 from src.models.invitation import Invitation
-from src.models.label import Category, Tag
+from src.models.label import Category, Tag, book_tags
 from src.models.loan import Borrower, Loan
 from src.models.reminder import Reminder, ReminderKind
 from src.models.request import BookRequest, RequestStatus
@@ -134,6 +134,33 @@ class LabelRepository:
     def list_tags(self, owner_id: int) -> list[Tag]:
         stmt = select(Tag).where(Tag.owner_id == owner_id).order_by(Tag.name)
         return list(self._session.scalars(stmt))
+
+    def delete_unused(self, owner_id: int) -> tuple[int, int]:
+        """Удаляет категории и теги, не привязанные ни к одной книге Владельца.
+
+        Вызывается после удаления книги, чтобы в фильтрах не оставались метки-сироты.
+        """
+        from src.models.book import Book
+
+        categories = list(
+            self._session.scalars(
+                select(Category).where(
+                    Category.owner_id == owner_id,
+                    ~select(Book.id).where(Book.category_id == Category.id).exists(),
+                )
+            )
+        )
+        tags = list(
+            self._session.scalars(
+                select(Tag).where(
+                    Tag.owner_id == owner_id,
+                    ~select(book_tags.c.book_id).where(book_tags.c.tag_id == Tag.id).exists(),
+                )
+            )
+        )
+        for item in categories + tags:
+            self._session.delete(item)
+        return len(categories), len(tags)
 
 
 class LoanRepository:
@@ -265,6 +292,10 @@ class InvitationRepository:
 
     def get_by_token(self, token: str) -> Invitation | None:
         return self._session.scalar(select(Invitation).where(Invitation.token == token))
+
+    def delete(self, invitation: Invitation) -> None:
+        """Удаляет использованное приглашение (ссылка одноразовая)."""
+        self._session.delete(invitation)
 
 
 class ReminderRepository:

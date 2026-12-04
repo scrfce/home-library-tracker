@@ -123,8 +123,16 @@ class CatalogService:
         if not book.is_available():
             raise BusinessRuleError("Нельзя удалить книгу, которая сейчас выдана.")
         self._books.delete(book)
+        self._session.flush()  # удаление должно быть видно запросу неиспользуемых меток
+        removed = self._labels.delete_unused(owner_id)
         self._session.commit()
-        logger.info("Удалена книга id=%s (владелец id=%s)", book_id, owner_id)
+        logger.info(
+            "Удалена книга id=%s (владелец id=%s); удалено меток: категории %s, теги %s",
+            book_id,
+            owner_id,
+            removed[0],
+            removed[1],
+        )
 
     def get_book(self, owner_id: int, book_id: int) -> Book:
         """Возвращает карточку книги (FR-09)."""

@@ -34,10 +34,16 @@ def issue(book_id: int):
 @owner_required
 def return_loan(loan_id: int):
     """Оформление возврата книги (FR-11)."""
+    return_date = parse_date(
+        request.form.get("return_date"), "дата возврата", required=False
+    )
+    if return_date is not None and return_date > date.today():
+        flash("Дата возврата не может быть в будущем.", "error")
+        return redirect(safe_redirect_target(request.form.get("next"), url_for("loans.active")))
     loan = services().loans.return_book(
         current_user().id,
         loan_id,
-        return_date=parse_date(request.form.get("return_date"), "дата возврата", required=False),
+        return_date=return_date,
         note=request.form.get("note"),
     )
     flash("Возврат оформлен.", "success")

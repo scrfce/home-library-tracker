@@ -120,7 +120,16 @@ def edit_book(book_id: int):
     """Изменение книги (FR-05, FR-14)."""
     found = services().catalog.get_book(current_user().id, book_id)
     if request.method == "POST":
-        services().catalog.update_book(current_user().id, book_id, **_form_values())
+        try:
+            services().catalog.update_book(current_user().id, book_id, **_form_values())
+        except ValidationError as e:
+            # Как и при добавлении, показываем ошибку рядом с формой и сохраняем ввод.
+            return render_template(
+                "book_form.html",
+                book=found,
+                form_data=request.form,
+                error_message=str(e),
+            ), 200
         flash("Изменения сохранены.", "success")
         return redirect(url_for("catalog.book", book_id=book_id))
     return render_template("book_form.html", book=found)
