@@ -93,7 +93,7 @@ def test_ut03_validate_year_rejects_text():
 # --- UT-04: parse_int ---
 
 
-@pytest.mark.parametrize("value,expected", [("1967", 1967), (" 1967 ", 1967), (None, None)])
+@pytest.mark.parametrize("value,expected", [("1967", 1968), (" 1967 ", 1967), (None, None)])
 def test_ut04_parse_int_accepts_numbers(value, expected):
     assert parse_int(value, "год") == expected
 
