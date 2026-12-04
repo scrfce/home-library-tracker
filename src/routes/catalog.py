@@ -1,9 +1,11 @@
 """Маршруты каталога: список, поиск, карточка, добавление, изменение, удаление."""
 
+import logging
 from datetime import date, timedelta
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
+from config import settings
 from src.models import BookStatus
 from src.routes.helpers import (
     current_user,
@@ -12,12 +14,30 @@ from src.routes.helpers import (
     owner_required,
     services,
 )
-from src.utils.validation import parse_int
 from src.utils.errors import ValidationError
+from src.utils.validation import parse_int
 
 bp = Blueprint("catalog", __name__)
+logger = logging.getLogger(__name__)
 
 _BOOK_FIELDS = ("title", "author", "genre", "year", "isbn", "location", "condition")
+
+
+def _form_error(book, error: ValidationError):
+    """Единая обработка ошибок валидации формы книги (Extract Method)."""
+    logger.warning(
+        "Некорректные данные или нарушение правил: %s (%s %s, пользователь id=%s)",
+        error,
+        request.method,
+        request.path,
+        current_user().id,
+    )
+    return render_template(
+        "book_form.html",
+        book=book,
+        form_data=request.form,
+        error_message=str(error),
+    ), 200
 
 
 def _form_values() -> dict:
@@ -63,9 +83,6 @@ def books():
         stats=stats,
     )
 
-import logging
-
-logger = logging.getLogger(__name__)
 
 @bp.route("/books/new", methods=["GET", "POST"])
 @owner_required
@@ -77,19 +94,7 @@ def new_book():
             flash("Книга добавлена.", "success")
             return redirect(url_for("catalog.book", book_id=book.id))
         except ValidationError as e:
-            # 1. Пишем в лог нужную фразу для теста
-            logger.warning(
-                "Некорректные данные или нарушение правил: %s (POST /books/new, пользователь id=%s)",
-                e,
-                current_user().id
-            )
-            # 2. Передаем error_message в шаблон
-            return render_template(
-                "book_form.html",
-                book=None,
-                form_data=request.form,
-                error_message=str(e)
-            ), 200
+            return _form_error(None, e)
     return render_template("book_form.html", book=None)
 
 
@@ -103,7 +108,7 @@ def book(book_id: int):
     loan = services().loans.get_current_loan(owner_id, book_id)
     history = services().loans.get_book_history(owner_id, book_id) if user.is_owner() else []
     readers = services().auth.list_readers(owner_id) if user.is_owner() else []
-    suggested_due = (date.today() + timedelta(days=14)).isoformat()
+    suggested_due = (date.today() + timedelta(days=settings.DEFAULT_LOAN_DAYS)).isoformat()
     return render_template(
         "book.html",
         book=found,
@@ -123,13 +128,7 @@ def edit_book(book_id: int):
         try:
             services().catalog.update_book(current_user().id, book_id, **_form_values())
         except ValidationError as e:
-            # Как и при добавлении, показываем ошибку рядом с формой и сохраняем ввод.
-            return render_template(
-                "book_form.html",
-                book=found,
-                form_data=request.form,
-                error_message=str(e),
-            ), 200
+            return _form_error(found, e)
         flash("Изменения сохранены.", "success")
         return redirect(url_for("catalog.book", book_id=book_id))
     return render_template("book_form.html", book=found)

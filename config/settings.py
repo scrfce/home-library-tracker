@@ -25,6 +25,7 @@ MAX_NOTE_LENGTH = 500
 
 # Правила выдачи книг (FR-10).
 MAX_LOAN_DAYS = 90
+DEFAULT_LOAN_DAYS = 14  # срок по умолчанию в форме выдачи
 
 # Приглашения читателей (FR-03).
 INVITATION_DAYS = 7

@@ -158,7 +158,9 @@ def _register_error_handlers(app: Flask) -> None:
             logger.warning("Некорректные данные или нарушение правил: %s (%s)", error, _where())
         # Сообщения валидации содержат только название поля и понятны пользователю.
         # Для остальных категорий показывается безопасный текст из исключения.
-        message = str(error) if isinstance(error, (ValidationError, BusinessRuleError)) else error.public
+        message = (
+            str(error) if isinstance(error, (ValidationError, BusinessRuleError)) else error.public
+        )
         flash(message, "error")
         return redirect(_back())
 

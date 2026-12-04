@@ -5,14 +5,13 @@ from datetime import date, timedelta
 import pytest
 
 from src.models import Book, Invitation, User
-from src.utils.errors import NotFoundError, ValidationError
+from src.utils.errors import ValidationError
 from src.utils.validation import parse_date
 from tests.helpers import (
     READER,
     add_book,
     due_in,
     invite_token,
-    login,
     register_and_login,
     submit,
 )
