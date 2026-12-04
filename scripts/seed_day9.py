@@ -110,9 +110,7 @@ def seed(url: str) -> None:
         loans = LoanService(session)
 
         owner = auth.register_user(*OWNER)
-        reader = auth.register_user(
-            *READER, role=Role.READER, library_owner_id=owner.id
-        )
+        reader = auth.register_user(*READER, role=Role.READER, library_owner_id=owner.id)
         created = [catalog.add_book(owner.id, **data) for data in BOOKS]
 
         # Одна книга уже на руках у Читателя: проверяем «Мои книги» и историю.

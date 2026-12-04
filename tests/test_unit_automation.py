@@ -9,7 +9,6 @@ from datetime import date
 import pytest
 
 from src.routes.helpers import safe_redirect_target
-from tests.helpers import register_and_login
 from src.utils.errors import ValidationError
 from src.utils.security import hash_password, verify_password
 from src.utils.validation import (
@@ -22,6 +21,7 @@ from src.utils.validation import (
     validate_tags,
     validate_year,
 )
+from tests.helpers import register_and_login
 
 # --- UT-01: validate_email ---
 

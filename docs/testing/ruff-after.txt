@@ -1,0 +1,5 @@
+Ruff check src tests scripts --statistics
+
+(all rules passed: 0 findings)
+
+Command: python -m ruff check src tests scripts --statistics
