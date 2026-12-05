@@ -2,6 +2,7 @@
 
 import logging
 
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from config import settings
@@ -164,6 +165,26 @@ class CatalogService:
         )
         logger.debug("Поиск книг: владелец id=%s, найдено %s", owner_id, len(found))
         return found
+
+    def catalog_stats(self, owner_id: int) -> dict:
+        """Возвращает сводку каталога одним агрегирующим запросом.
+
+        Ранее для сводки загружались все книги Владельца вторым запросом;
+        агрегат считается на стороне БД и не зависит от размера каталога.
+        """
+        total, available = self._session.execute(
+            select(
+                func.count(Book.id),
+                func.coalesce(
+                    func.sum(case((Book.status == BookStatus.AVAILABLE, 1), else_=0)), 0
+                ),
+            ).where(Book.owner_id == owner_id)
+        ).one()
+        return {
+            "total": total,
+            "available": int(available),
+            "on_loan": int(total) - int(available),
+        }
 
     def list_labels(self, owner_id: int) -> tuple[list[Category], list[Tag]]:
         """Возвращает категории и теги библиотеки (для форм и фильтров)."""

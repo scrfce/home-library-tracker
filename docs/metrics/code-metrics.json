@@ -1,0 +1,71 @@
+{
+  "files": 36,
+  "loc": 2262,
+  "cloc": 34,
+  "functions": 176,
+  "total_function_lines": 1877,
+  "avg_function_length": 10.66,
+  "duplication_percent": 1.88,
+  "largest_functions": [
+    {
+      "name": "issue_book",
+      "file": "src/services/loan_service.py",
+      "lines": 75,
+      "start": 29
+    },
+    {
+      "name": "main",
+      "file": "src/demo.py",
+      "lines": 66,
+      "start": 33
+    },
+    {
+      "name": "configure_logging",
+      "file": "src/utils/logging.py",
+      "lines": 63,
+      "start": 57
+    },
+    {
+      "name": "_register_error_handlers",
+      "file": "src/app.py",
+      "lines": 55,
+      "start": 125
+    },
+    {
+      "name": "register_user",
+      "file": "src/services/auth_service.py",
+      "lines": 54,
+      "start": 26
+    },
+    {
+      "name": "_register_hooks",
+      "file": "src/app.py",
+      "lines": 43,
+      "start": 65
+    },
+    {
+      "name": "add_book",
+      "file": "src/services/catalog_service.py",
+      "lines": 43,
+      "start": 34
+    },
+    {
+      "name": "setup_logging",
+      "file": "src/utils/logging_config.py",
+      "lines": 39,
+      "start": 53
+    },
+    {
+      "name": "update_book",
+      "file": "src/services/catalog_service.py",
+      "lines": 37,
+      "start": 78
+    },
+    {
+      "name": "return_book",
+      "file": "src/services/loan_service.py",
+      "lines": 35,
+      "start": 105
+    }
+  ]
+}

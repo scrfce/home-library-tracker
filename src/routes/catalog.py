@@ -56,8 +56,6 @@ def books():
     user = current_user()
     owner_id = library_owner_id(user)
     status = request.args.get("status")
-    filter_names = ("q", "genre", "category", "tag", "status")
-    filtered = any(request.args.get(name) for name in filter_names)
     found = services().catalog.search_books(
         owner_id,
         query=request.args.get("q"),
@@ -66,10 +64,8 @@ def books():
         category=request.args.get("category"),
         tag=request.args.get("tag"),
     )
-    library = services().catalog.search_books(owner_id) if filtered else found
     categories, tags = services().catalog.list_labels(owner_id)
-    available = sum(1 for item in library if item.is_available())
-    stats = {"total": len(library), "available": available, "on_loan": len(library) - available}
+    stats = services().catalog.catalog_stats(owner_id)
     if user.is_owner():
         stats["overdue"] = len(services().loans.list_overdue_loans(owner_id))
     else:
