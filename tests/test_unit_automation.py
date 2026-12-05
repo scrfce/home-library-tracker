@@ -231,6 +231,28 @@ def test_ut10_verify_password_rejects_corrupted_hash():
 # --- UT-11: reader_required (защита читательских маршрутов) ---
 
 
+# --- UT-12: catalog_stats (одна агрегация вместо загрузки всех книг) ---
+
+
+def test_ut12_catalog_stats_counts_available_and_on_loan(app):
+    from src.database import create_session_factory
+    from src.services.auth_service import AuthService
+    from src.services.catalog_service import CatalogService
+    from src.services.loan_service import LoanService
+
+    factory = create_session_factory("sqlite:///:memory:")
+    with factory() as session:
+        auth, catalog = AuthService(session), CatalogService(session)
+        owner = auth.register_user("Мария", "maria@example.com", "secret-pass-1")
+        first = catalog.add_book(owner.id, "Первая", "Автор")
+        catalog.add_book(owner.id, "Вторая", "Автор")
+        LoanService(session).issue_book(
+            owner.id, first.id, "Иван", date.today() + __import__("datetime").timedelta(days=7)
+        )
+        stats = catalog.catalog_stats(owner.id)
+        assert stats == {"total": 2, "available": 1, "on_loan": 1}
+
+
 def test_ut11_owner_cannot_open_reader_only_page(app):
     client = app.test_client()
     register_and_login(client)
