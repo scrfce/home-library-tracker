@@ -9,6 +9,9 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Версия приложения (семантическое версионирование, День 13).
+VERSION = "1.0.0"
+
 # База данных (NFR-12: SQLite).
 DATABASE_URL = os.getenv("HOMELIBRARY_DATABASE_URL", f"sqlite:///{BASE_DIR / 'library.db'}")
 

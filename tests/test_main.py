@@ -11,11 +11,17 @@ def test_parser_defaults_come_from_settings():
     args = build_parser().parse_args([])
     assert args.host == settings.HOST and args.port == settings.PORT
     assert args.debug is False and args.send_reminders is False
+    assert args.version is False
 
 
 def test_parser_accepts_options():
     args = build_parser().parse_args(["--port", "8080", "--send-reminders"])
     assert args.port == 8080 and args.send_reminders is True
+
+
+def test_version_option_prints_version(capsys):
+    assert main(["--version"]) == 0
+    assert f"ДомБиблиотека {settings.VERSION}" in capsys.readouterr().out
 
 
 def test_app_connects_all_modules(app):
