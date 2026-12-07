@@ -29,6 +29,9 @@ logger = logging.getLogger("src.main")
 def build_parser() -> argparse.ArgumentParser:
     """Описывает параметры командной строки."""
     parser = argparse.ArgumentParser(description="ДомБиблиотека: учёт домашней библиотеки")
+    parser.add_argument(
+        "--version", action="store_true", help="показать версию приложения и завершить работу"
+    )
     parser.add_argument("--host", default=settings.HOST, help="адрес сервера")
     parser.add_argument("--port", type=int, default=settings.PORT, help="порт сервера")
     parser.add_argument("--debug", action="store_true", help="режим отладки Flask")
@@ -60,6 +63,9 @@ def main(argv: list[str] | None = None) -> int:
         Код завершения: 0 при успехе, 1 при ошибке базы данных или отправки напоминаний.
     """
     args = build_parser().parse_args(argv)
+    if args.version:
+        print(f"ДомБиблиотека {settings.VERSION}")
+        return 0
     log_path = setup_logging()
     mode = "проверка сроков" if args.send_reminders else "веб-приложение"
     logger.info("Приложение запущено (режим: %s, журнал: %s)", mode, log_path)
