@@ -1,0 +1,21 @@
+PS> git clone https://github.com/scrfce/home-library-tracker.git day14_clean
+PS> python -m venv .venv
+PS> .venv\Scripts\python.exe -m pip install -r requirements.txt
+
+PS> python.exe -m src.main --version
+ДомБиблиотека 1.0.0
+[exit code: 0]
+
+PS> python.exe -m pytest -q --disable-warnings
+296 passed in 12.22s
+[exit code: 0]
+
+PS> python.exe -m ruff check src tests scripts --statistics
+(no findings, exit code 0)
+[exit code: 0]
+
+PS> GET http://127.0.0.1:5058/health
+{"status":"ok"}
+
+
+Итог: установка, запуск, версия, тесты и статический анализ успешно проверены в чистой среде.
