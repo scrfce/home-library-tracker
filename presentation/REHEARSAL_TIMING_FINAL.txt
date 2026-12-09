@@ -1,0 +1,5 @@
+Voice=Microsoft Irina Desktop (ru-RU), Rate=5
+Date=09.12.2026
+Words=1188
+Seconds=489.8
+Minutes=8.16
