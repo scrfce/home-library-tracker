@@ -1,0 +1,5 @@
+Voice=Microsoft Irina Desktop (ru-RU)
+Date=09.12.2026
+Words=1188
+Seconds=846.3
+Minutes=14.1
