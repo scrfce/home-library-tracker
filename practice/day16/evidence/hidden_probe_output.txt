@@ -1,0 +1,7 @@
+observer_create: OK -> TP-101
+overlog_300min: OK -> 300
+metrics_after_overlog: 1.0 hours remaining
+comment_501: ValidationError -> Поле 'Комментарий к списанию' не должно превышать 500 символов.
+title_201: ValidationError -> Длина поля 'Название задачи' должна составлять от 3 до 200 символов.
+duplicate_user: ConflictError -> Пользователь с именем 'admin' уже существует.
+log_on_done: ConflictError -> Нельзя списать время на завершенную задачу [TP-102]. Переведите ее в работу.

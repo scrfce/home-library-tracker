@@ -1,0 +1,28 @@
+........................................................................ [ 92%]
+......                                                                   [100%]
+=============================== tests coverage ================================
+______________ coverage: platform win32, python 3.12.10-final-0 _______________
+
+Name                                     Stmts   Miss Branch BrPart  Cover   Missing
+------------------------------------------------------------------------------------
+src\__init__.py                              0      0      0      0 100.0%
+src\app.py                                  87      0      8      0 100.0%
+src\domain\__init__.py                       4      0      0      0 100.0%
+src\domain\contracts.py                    104      1     12      1  98.3%   165
+src\domain\exceptions.py                    37      0      0      0 100.0%
+src\domain\validators.py                    60      0     36      1  99.0%   30->34
+src\infrastructure\__init__.py               2      0      0      0 100.0%
+src\infrastructure\logger.py                58      8      8      3  83.3%   48-49, 76->78, 92-96, 104
+src\main.py                                239     25     26      3  89.4%   266-267, 290-293, 306, 310-315, 360-362, 385, 388, 390-392, 394-396, 406
+src\modules\auth\__init__.py                 3      0      0      0 100.0%
+src\modules\auth\security.py                31      0      4      0 100.0%
+src\modules\auth\service.py                102      0     24      0 100.0%
+src\modules\tasks\__init__.py                3      0      0      0 100.0%
+src\modules\tasks\service.py               119      0     32      1  99.3%   157->156
+src\modules\tasks\validation.py             12      0      0      0 100.0%
+src\modules\time_tracking\__init__.py        3      0      0      0 100.0%
+src\modules\time_tracking\analytics.py      23      0      4      0 100.0%
+src\modules\time_tracking\service.py        41      0      4      0 100.0%
+------------------------------------------------------------------------------------
+TOTAL                                      928     34    158      9  96.0%
+78 passed in 8.96s

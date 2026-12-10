@@ -1,0 +1,2 @@
+ruff check src tests config --statistics
+exit=0
